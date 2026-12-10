@@ -47,6 +47,8 @@ export class ErroDaApi extends Error {
 export const EVENTO_COBRANCA_BLOQUEADA = 'unum:cobranca-bloqueada';
 
 export const MENSAGEM_SEM_PERMISSAO = 'Você não tem permissão para fazer isso nesta empresa.';
+export const MENSAGEM_COTA_DE_IMAGENS = 'Seu blog chegou aos 500 MB de imagens do plano gratuito.';
+export const MENSAGEM_MODO_FORA_DO_PLANO = 'Aprovar antes de publicar faz parte dos planos pagos.';
 
 // 403 com permissão nomeada vira a frase fixa; o resto usa a mensagem do erro.
 export function mensagemDeErro(err: unknown, padrao: string): string {
@@ -166,10 +168,19 @@ export const blogApi = {
   },
 
   getUploadURL: async (filename: string, contentType: string, size: number): Promise<{ url: string, public_url: string }> => {
-    const data = await fetchWithAuth('/admin/blog/media/upload-url', {
-      method: 'POST',
-      body: JSON.stringify({ filename, content_type: contentType, size }),
-    });
+    let data;
+    try {
+      data = await fetchWithAuth('/admin/blog/media/upload-url', {
+        method: 'POST',
+        body: JSON.stringify({ filename, content_type: contentType, size }),
+      });
+    } catch (err) {
+      // 409 cota_de_imagens: o blog gratuito chegou ao limite de imagens.
+      if (err instanceof ErroDaApi && err.status === 409 && err.message === 'cota_de_imagens') {
+        throw new ErroDaApi(MENSAGEM_COTA_DE_IMAGENS, 409);
+      }
+      throw err;
+    }
     return { url: data.upload_url, public_url: data.public_url };
   },
 };
