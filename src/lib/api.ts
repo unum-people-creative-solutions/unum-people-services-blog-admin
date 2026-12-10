@@ -114,8 +114,15 @@ export interface Post {
   comments_enabled?: boolean;
   author_id: string;
   published_at?: string;
+  // Só leitura: onde o post já foi publicado (a API ignora `redes` no POST e no PUT).
+  redes?: { facebook?: RedeDoPost; instagram?: RedeDoPost };
   created_at: string;
   updated_at: string;
+}
+
+export interface RedeDoPost {
+  publicado_em?: string;
+  id?: string;
 }
 
 export const blogApi = {

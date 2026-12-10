@@ -1,4 +1,6 @@
-// Conexão do blog com o Facebook e o Instagram (plano blog-redes).
+// Conexão do blog com o Facebook e o Instagram e publicação do post nelas (plano blog-redes).
+
+import { redesApi, type SituacaoDasRedes } from '@/lib/api';
 
 // Door 1: a volta do diálogo da Meta. É o mesmo endereço que a API aceita em
 // `redirect_uri` e que o dono cadastra no app da Meta (não é o /auth/callback do login).
@@ -33,4 +35,42 @@ export function gerarState(): string {
 // À parte para o teste trocar: o jsdom não navega.
 export function navegarPara(url: string): void {
   window.location.assign(url);
+}
+
+export const NOME_DA_REDE = { facebook: 'Facebook', instagram: 'Instagram' } as const;
+
+export const LEGENDA_MAXIMA = 2000;
+
+export const AVISO_DA_LEGENDA = 'Escreva uma legenda de até 2.000 caracteres.';
+export const AVISO_DA_CAPA = 'O Instagram precisa de uma imagem de capa. Envie a capa de novo.';
+
+// A legenda de uma rede marcada: de 1 a 2.000 caracteres.
+export const legendaValida = (legenda: string): boolean => legenda.trim().length > 0 && legenda.length <= LEGENDA_MAXIMA;
+
+// Há onde publicar: a seção está disponível e a conexão existe e não caiu.
+export function haRedeParaPublicar(situacao: SituacaoDasRedes | undefined): boolean {
+  return situacao?.disponivel === true && situacao.meta?.conectada === true && situacao.meta.caida !== true;
+}
+
+// Lê as redes na hora de publicar o post. Falhou a leitura: publica como sempre, sem janela.
+export async function lerSeHaRedeParaPublicar(): Promise<boolean> {
+  try {
+    return haRedeParaPublicar(await redesApi.situacao());
+  } catch {
+    return false;
+  }
+}
+
+// O que a janela diz de um `erro` que a API devolve para uma rede.
+export function mensagemDoErroDaRede(erro: string): string {
+  switch (erro) {
+    case 'instagram_processando':
+      return 'O Instagram ainda está processando. Confira o perfil em alguns minutos.';
+    case 'conexao_caida':
+      return 'A conexão com o Facebook caiu. Conecte de novo nas configurações.';
+    case 'capa_sem_jpeg':
+      return AVISO_DA_CAPA;
+    default:
+      return `A rede recusou: ${erro}`;
+  }
 }

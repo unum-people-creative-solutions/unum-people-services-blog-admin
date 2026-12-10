@@ -1,16 +1,18 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { ArrowLeft, Loader2, AlertCircle, Building2 } from 'lucide-react';
 import Link from 'next/link';
 import MenuDoPainel from '@/components/MenuDoPainel';
 import PostForm from '@/components/blog/PostForm';
+import PublicarNasRedes from '@/components/blog/PublicarNasRedes';
 import { blogApi, mensagemDeErro, type Post } from '@/lib/api';
 import { useAcessosDoBlog } from '@/hooks/useAcessosDoBlog';
 import { useIaDoBlog } from '@/hooks/useIaDoBlog';
 import { useConfigDoBlog } from '@/hooks/useConfigDoBlog';
+import { lerSeHaRedeParaPublicar } from '@/lib/redes';
 import { useAuthStore } from '@/store/useAuthStore';
 
 export default function EditPostPage() {
@@ -21,6 +23,8 @@ export default function EditPostPage() {
   const { pode, podeEditarPost } = useAcessosDoBlog();
   const ia = useIaDoBlog();
   const { data: config } = useConfigDoBlog();
+  // Depois de publicar, com rede conectada, a janela "Publicar nas redes" abre antes de ir à lista.
+  const [janelaDasRedes, setJanelaDasRedes] = useState(false);
 
   // Query para buscar dados do post
   const { data: post, isLoading, isError, error } = useQuery({
@@ -41,9 +45,15 @@ export default function EditPostPage() {
         } catch (erro) {
           throw new Error(`As alterações foram salvas, mas o post não foi publicado. ${mensagemDeErro(erro, 'Tente publicar pela lista de posts.')}`);
         }
+        return lerSeHaRedeParaPublicar();
       }
+      return false;
     },
-    onSuccess: () => {
+    onSuccess: (abrirJanelaDasRedes) => {
+      if (abrirJanelaDasRedes) {
+        setJanelaDasRedes(true);
+        return;
+      }
       router.push('/posts');
     },
   });
@@ -139,6 +149,8 @@ export default function EditPostPage() {
           />
         )}
       </div>
+
+      {janelaDasRedes && <PublicarNasRedes postId={id} aoFechar={() => router.push('/posts')} />}
     </main>
   );
 }

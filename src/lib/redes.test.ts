@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { urlDeAutorizacao } from './redes'
+import { legendaValida, urlDeAutorizacao } from './redes'
 
 // spec: blog-publicar-nas-redes; plano blog-redes S1 AC 6, door 1.
 
@@ -13,5 +13,24 @@ describe('urlDeAutorizacao', () => {
     expect(url.searchParams.get('scope')).toBe(
       'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish',
     )
+  })
+})
+
+// plano blog-redes S2 AC 6: a legenda de uma rede marcada tem de 1 a 2.000 caracteres.
+describe('legendaValida', () => {
+  it('legenda vazia é recusada', () => {
+    expect(legendaValida('')).toBe(false)
+  })
+
+  it('legenda de 1 caractere é aceita', () => {
+    expect(legendaValida('a')).toBe(true)
+  })
+
+  it('legenda de 2.000 caracteres é aceita', () => {
+    expect(legendaValida('a'.repeat(2000))).toBe(true)
+  })
+
+  it('legenda de 2.001 caracteres é recusada', () => {
+    expect(legendaValida('a'.repeat(2001))).toBe(false)
   })
 })

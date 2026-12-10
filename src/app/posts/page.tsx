@@ -15,6 +15,7 @@ import {
   CheckCircle,
   Clock,
   AlertTriangle,
+  Share2,
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { blogApi, mensagemDeErro, Post } from '@/lib/api';
@@ -24,6 +25,9 @@ import TenantSwitcher from '@/components/TenantSwitcher';
 import MenuDoPainel from '@/components/MenuDoPainel';
 import EnderecoDoBlog from '@/components/EnderecoDoBlog';
 import { useConfigDoBlog } from '@/hooks/useConfigDoBlog';
+import { useRedesDoBlog } from '@/hooks/useRedesDoBlog';
+import PublicarNasRedes from '@/components/blog/PublicarNasRedes';
+import { NOME_DA_REDE, haRedeParaPublicar, lerSeHaRedeParaPublicar } from '@/lib/redes';
 import { useAuthStore } from '@/store/useAuthStore';
 
 export default function PostsPage() {
@@ -33,6 +37,9 @@ export default function PostsPage() {
   const { carregando, erro, pode, podeEditarPost } = useAcessosDoBlog();
   const { data: config } = useConfigDoBlog();
   const endereco = config?.endereco ?? '';
+  const haRedes = haRedeParaPublicar(useRedesDoBlog().data);
+  // Post cuja janela "Publicar nas redes" está aberta.
+  const [postDasRedes, setPostDasRedes] = useState<string | null>(null);
   const semAcessoAoBlog = !carregando && !erro && !pode('blog.post.ver');
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -78,10 +85,15 @@ export default function PostsPage() {
 
   // Mutação para publicar post
   const publishMutation = useMutation({
-    mutationFn: (id: string) => blogApi.publishPost(id),
-    onSuccess: () => {
+    mutationFn: async (id: string) => {
+      await blogApi.publishPost(id);
+      // Publicado no blog: com rede conectada, a janela abre para o post.
+      return (await lerSeHaRedeParaPublicar()) ? id : null;
+    },
+    onSuccess: (idParaAsRedes) => {
       queryClient.invalidateQueries({ queryKey: ['posts'] });
       setActionError(null);
+      if (idParaAsRedes) setPostDasRedes(idParaAsRedes);
     },
     onError: (err: Error) => {
       setActionError(mensagemDeErro(err, 'Não foi possível publicar o post.'));
@@ -321,6 +333,23 @@ export default function PostsPage() {
                               Rascunho
                             </span>
                           )}
+                          {(post.redes?.facebook || post.redes?.instagram) && (
+                            <div className="mt-1.5 flex gap-1">
+                              {(['facebook', 'instagram'] as const).map((rede) =>
+                                post.redes?.[rede] ? (
+                                  <span
+                                    key={rede}
+                                    role="img"
+                                    aria-label={`Publicado no ${NOME_DA_REDE[rede]}`}
+                                    title={`Publicado no ${NOME_DA_REDE[rede]}`}
+                                    className="inline-flex px-2 py-0.5 rounded bg-slate-800 border border-slate-700/50 text-[10px] font-medium text-slate-300"
+                                  >
+                                    {NOME_DA_REDE[rede]}
+                                  </span>
+                                ) : null,
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td className="py-4 px-6">
                           <div className="flex flex-wrap gap-1 max-w-xs">
@@ -360,6 +389,16 @@ export default function PostsPage() {
                               {post.status === 'PUBLISHED' ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Upload className="w-4 h-4" aria-hidden="true" />}
                             </button>
                           )}
+                          {pode('blog.post.publicar') && post.status === 'PUBLISHED' && haRedes && (
+                            <button
+                              onClick={() => setPostDasRedes(post.id)}
+                              aria-label="Publicar nas redes"
+                              title="Publicar nas redes"
+                              className="p-2 rounded-lg border border-slate-800 bg-slate-950/40 hover:bg-slate-900 text-slate-400 hover:text-accent-400 hover:border-slate-700/80 transition"
+                            >
+                              <Share2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          )}
                           {podeEditarPost(post) && (
                             <Link
                               href={`/posts/${post.id}/edit`}
@@ -392,6 +431,16 @@ export default function PostsPage() {
           </div>
         </div>
       </div>
+
+      {postDasRedes && (
+        <PublicarNasRedes
+          postId={postDasRedes}
+          aoFechar={() => {
+            setPostDasRedes(null);
+            queryClient.invalidateQueries({ queryKey: ['posts'] });
+          }}
+        />
+      )}
 
       {/* Modal de Confirmação de Deleção */}
       {deleteConfirmId && (
