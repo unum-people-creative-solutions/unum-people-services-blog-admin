@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import {
   Plus,
   Search,
@@ -16,22 +15,31 @@ import {
   CheckCircle,
   Clock,
   AlertTriangle,
-  LogOut,
+  Share2,
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { blogApi, mensagemDeErro, Post } from '@/lib/api';
 import { useAcessosDoBlog } from '@/hooks/useAcessosDoBlog';
 import { isSessionImageUrl, waitForSessionImages } from '@/lib/sessionImageUrls';
 import TenantSwitcher from '@/components/TenantSwitcher';
-import QuemEstaLogado from '@/components/QuemEstaLogado';
+import MenuDoPainel from '@/components/MenuDoPainel';
+import EnderecoDoBlog from '@/components/EnderecoDoBlog';
+import { useConfigDoBlog } from '@/hooks/useConfigDoBlog';
+import { useRedesDoBlog } from '@/hooks/useRedesDoBlog';
+import PublicarNasRedes from '@/components/blog/PublicarNasRedes';
+import { NOME_DA_REDE, haRedeParaPublicar, lerSeHaRedeParaPublicar } from '@/lib/redes';
 import { useAuthStore } from '@/store/useAuthStore';
-import { logoutFromHostedUI } from '@/lib/pkce';
 
 export default function PostsPage() {
   const queryClient = useQueryClient();
   const { activeTenantId } = useAuthStore();
   // pode() já vem false enquanto carrega ou se a leitura falhou.
   const { carregando, erro, pode, podeEditarPost } = useAcessosDoBlog();
+  const { data: config } = useConfigDoBlog();
+  const endereco = config?.endereco ?? '';
+  const haRedes = haRedeParaPublicar(useRedesDoBlog().data);
+  // Post cuja janela "Publicar nas redes" está aberta.
+  const [postDasRedes, setPostDasRedes] = useState<string | null>(null);
   const semAcessoAoBlog = !carregando && !erro && !pode('blog.post.ver');
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -77,10 +85,15 @@ export default function PostsPage() {
 
   // Mutação para publicar post
   const publishMutation = useMutation({
-    mutationFn: (id: string) => blogApi.publishPost(id),
-    onSuccess: () => {
+    mutationFn: async (id: string) => {
+      await blogApi.publishPost(id);
+      // Publicado no blog: com rede conectada, a janela abre para o post.
+      return (await lerSeHaRedeParaPublicar()) ? id : null;
+    },
+    onSuccess: (idParaAsRedes) => {
       queryClient.invalidateQueries({ queryKey: ['posts'] });
       setActionError(null);
+      if (idParaAsRedes) setPostDasRedes(idParaAsRedes);
     },
     onError: (err: Error) => {
       setActionError(mensagemDeErro(err, 'Não foi possível publicar o post.'));
@@ -106,6 +119,9 @@ export default function PostsPage() {
     post.title.toLowerCase().includes(debouncedSearch.toLowerCase())
   );
 
+  // Sem filtro nem busca e com endereço: a lista vazia convida ao primeiro post.
+  const primeiroPost = !!endereco && searchTerm === '' && statusFilter === 'ALL';
+
   const handleDelete = (id: string) => {
     deleteMutation.mutate(id);
   };
@@ -125,57 +141,24 @@ export default function PostsPage() {
     });
   };
 
-  const newPostAction = (
-    <Link
-      href="/posts/new"
-      className="flex items-center gap-2 px-4 py-2 bg-accent-600 hover:bg-accent-500 active:bg-accent-600 rounded-lg transition text-sm font-semibold text-white shadow-md shadow-accent-950/30"
-    >
-      <Plus className="w-4 h-4" aria-hidden="true" />
-      Novo Post
-    </Link>
-  );
-
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-8 relative">
       <div className="absolute top-0 right-0 w-96 h-96 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.06),transparent_60%)] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto space-y-6">
 
+        <MenuDoPainel />
+
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex flex-col md:flex-row md:items-center gap-4">
-            <Image
-              src="/logo.png"
-              alt="Unum People"
-              width={120}
-              height={32}
-              className="object-contain"
-            />
-            <div className="space-y-0.5">
-              <h1 className="text-2xl font-extrabold tracking-tight text-white flex items-center gap-2.5">
-                <FileText className="w-6 h-6 text-accent-400" aria-hidden="true" />
-                Gestão de Blog
-              </h1>
-              <p className="text-slate-400 text-sm">
-                Crie, gerencie e publique posts para os seus clientes de forma simplificada.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            {pode('blog.post.criar') && newPostAction}
-            <QuemEstaLogado />
-            <button
-              onClick={() => {
-                useAuthStore.getState().logout();
-                logoutFromHostedUI();
-              }}
-              aria-label="Sair"
-              title="Sair do sistema"
-              className="p-2 rounded-lg border border-slate-800 bg-slate-950/40 hover:bg-slate-900 text-slate-400 hover:text-red-400 hover:border-slate-700/80 transition"
-            >
-              <LogOut className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
+        <div className="space-y-0.5">
+          <h1 className="text-2xl font-extrabold tracking-tight text-white flex items-center gap-2.5">
+            <FileText className="w-6 h-6 text-accent-400" aria-hidden="true" />
+            Gestão de Blog
+          </h1>
+          <p className="text-slate-400 text-sm">
+            Crie, gerencie e publique posts para os seus clientes de forma simplificada.
+          </p>
+          <EnderecoDoBlog endereco={endereco} />
         </div>
 
         {/* Tenant Tab Bar + Painel de Conteúdo */}
@@ -290,10 +273,14 @@ export default function PostsPage() {
               <div className="p-16 text-center text-slate-500 space-y-4 flex flex-col items-center justify-center">
                 <FileText className="w-12 h-12 text-slate-700" aria-hidden="true" />
                 <div className="space-y-1">
-                  <p className="font-medium text-slate-400">Nenhum post encontrado</p>
+                  <p className="font-medium text-slate-400">
+                    {primeiroPost ? 'Escreva seu primeiro post' : 'Nenhum post encontrado'}
+                  </p>
+                  {!primeiroPost && (
                   <p className="text-xs max-w-xs leading-relaxed">
                     Você ainda não criou posts ou nenhum post atende aos filtros de pesquisa atuais.
                   </p>
+                  )}
                 </div>
                 {searchTerm === '' && statusFilter === 'ALL' && pode('blog.post.criar') && (
                   <Link
@@ -301,7 +288,7 @@ export default function PostsPage() {
                     className="mt-2 inline-flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition text-sm font-medium text-slate-200"
                   >
                     <Plus className="w-4 h-4" aria-hidden="true" />
-                    Criar meu primeiro Post
+                    {endereco ? 'Novo post' : 'Criar meu primeiro Post'}
                   </Link>
                 )}
               </div>
@@ -346,6 +333,23 @@ export default function PostsPage() {
                               Rascunho
                             </span>
                           )}
+                          {(post.redes?.facebook || post.redes?.instagram) && (
+                            <div className="mt-1.5 flex gap-1">
+                              {(['facebook', 'instagram'] as const).map((rede) =>
+                                post.redes?.[rede] ? (
+                                  <span
+                                    key={rede}
+                                    role="img"
+                                    aria-label={`Publicado no ${NOME_DA_REDE[rede]}`}
+                                    title={`Publicado no ${NOME_DA_REDE[rede]}`}
+                                    className="inline-flex px-2 py-0.5 rounded bg-slate-800 border border-slate-700/50 text-[10px] font-medium text-slate-300"
+                                  >
+                                    {NOME_DA_REDE[rede]}
+                                  </span>
+                                ) : null,
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td className="py-4 px-6">
                           <div className="flex flex-wrap gap-1 max-w-xs">
@@ -385,6 +389,16 @@ export default function PostsPage() {
                               {post.status === 'PUBLISHED' ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Upload className="w-4 h-4" aria-hidden="true" />}
                             </button>
                           )}
+                          {pode('blog.post.publicar') && post.status === 'PUBLISHED' && haRedes && (
+                            <button
+                              onClick={() => setPostDasRedes(post.id)}
+                              aria-label="Publicar nas redes"
+                              title="Publicar nas redes"
+                              className="p-2 rounded-lg border border-slate-800 bg-slate-950/40 hover:bg-slate-900 text-slate-400 hover:text-accent-400 hover:border-slate-700/80 transition"
+                            >
+                              <Share2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          )}
                           {podeEditarPost(post) && (
                             <Link
                               href={`/posts/${post.id}/edit`}
@@ -417,6 +431,16 @@ export default function PostsPage() {
           </div>
         </div>
       </div>
+
+      {postDasRedes && (
+        <PublicarNasRedes
+          postId={postDasRedes}
+          aoFechar={() => {
+            setPostDasRedes(null);
+            queryClient.invalidateQueries({ queryKey: ['posts'] });
+          }}
+        />
+      )}
 
       {/* Modal de Confirmação de Deleção */}
       {deleteConfirmId && (

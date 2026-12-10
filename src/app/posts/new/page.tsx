@@ -1,22 +1,41 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { ArrowLeft, Building2 } from 'lucide-react';
 import Link from 'next/link';
+import MenuDoPainel from '@/components/MenuDoPainel';
 import PostForm from '@/components/blog/PostForm';
-import { blogApi, mensagemDeErro } from '@/lib/api';
+import PublicarNasRedes from '@/components/blog/PublicarNasRedes';
+import { blogApi, mensagemDeErro, type Post } from '@/lib/api';
 import { useAcessosDoBlog } from '@/hooks/useAcessosDoBlog';
+import { useIaDoBlog } from '@/hooks/useIaDoBlog';
+import { useConfigDoBlog } from '@/hooks/useConfigDoBlog';
+import { lerSeHaRedeParaPublicar } from '@/lib/redes';
 import { useAuthStore } from '@/store/useAuthStore';
 
 export default function NewPostPage() {
   const router = useRouter();
   const { activeTenantName } = useAuthStore();
   const { pode } = useAcessosDoBlog();
+  const ia = useIaDoBlog();
+  const { data: config } = useConfigDoBlog();
+
+  // Post criado já publicado, com rede conectada: a janela "Publicar nas redes" abre antes da lista.
+  const [postDasRedes, setPostDasRedes] = useState<string | null>(null);
 
   const mutation = useMutation({
-    mutationFn: blogApi.createPost,
-    onSuccess: () => {
+    mutationFn: async (data: Partial<Post>) => {
+      const criado = await blogApi.createPost(data);
+      const abrirJanela = data.status === 'PUBLISHED' && (await lerSeHaRedeParaPublicar());
+      return { id: criado.id, abrirJanela };
+    },
+    onSuccess: ({ id, abrirJanela }) => {
+      if (abrirJanela) {
+        setPostDasRedes(id);
+        return;
+      }
       router.push('/posts');
     },
   });
@@ -26,7 +45,8 @@ export default function NewPostPage() {
       <div className="absolute top-0 right-0 w-96 h-96 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.06),transparent_60%)] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto space-y-6">
-        
+        <MenuDoPainel />
+
         {/* Breadcrumb / Back Link */}
         <div className="flex items-center gap-3">
           <Link
@@ -71,8 +91,12 @@ export default function NewPostPage() {
           isLoading={mutation.isPending}
           podeEnviarImagem={pode('blog.midia.enviar')}
           podePublicar={pode('blog.post.publicar')}
+          comentariosModo={config?.comentarios_modo ?? null}
+          ia={pode('blog.post.criar') ? ia : null}
         />
       </div>
+
+      {postDasRedes && <PublicarNasRedes postId={postDasRedes} aoFechar={() => router.push('/posts')} />}
     </main>
   );
 }

@@ -29,13 +29,16 @@ export class ErroDaApi extends Error {
   status: number;
   permissao?: string;
   motivo?: string;
+  // 400 config_invalida: o campo que a API recusou.
+  campo?: string;
 
-  constructor(message: string, status: number, permissao?: string, motivo?: string) {
+  constructor(message: string, status: number, permissao?: string, motivo?: string, campo?: string) {
     super(message);
     this.name = 'ErroDaApi';
     this.status = status;
     this.permissao = permissao;
     this.motivo = motivo;
+    this.campo = campo;
   }
 }
 
@@ -44,6 +47,8 @@ export class ErroDaApi extends Error {
 export const EVENTO_COBRANCA_BLOQUEADA = 'unum:cobranca-bloqueada';
 
 export const MENSAGEM_SEM_PERMISSAO = 'Você não tem permissão para fazer isso nesta empresa.';
+export const MENSAGEM_COTA_DE_IMAGENS = 'Seu blog chegou aos 500 MB de imagens do plano gratuito.';
+export const MENSAGEM_MODO_FORA_DO_PLANO = 'Aprovar antes de publicar faz parte dos planos pagos.';
 
 // 403 com permissão nomeada vira a frase fixa; o resto usa a mensagem do erro.
 export function mensagemDeErro(err: unknown, padrao: string): string {
@@ -83,11 +88,15 @@ async function fetchWithAuth(path: string, options: RequestInit = {}) {
     const errData = await response.json().catch(() => ({}));
     const permissao = typeof errData.permissao === 'string' ? errData.permissao : undefined;
     const motivo = typeof errData.motivo === 'string' ? errData.motivo : undefined;
+    const campo = typeof errData.campo === 'string' ? errData.campo : undefined;
     if (response.status === 403 && motivo === 'cobranca') {
       window.dispatchEvent(new CustomEvent(EVENTO_COBRANCA_BLOQUEADA));
     }
-    throw new ErroDaApi(errData.error || `HTTP error! status: ${response.status}`, response.status, permissao, motivo);
+    throw new ErroDaApi(errData.error || `HTTP error! status: ${response.status}`, response.status, permissao, motivo, campo);
   }
+
+  // 204 (apagar comentário) não traz corpo.
+  if (response.status === 204) return undefined;
 
   return response.json();
 }
@@ -102,10 +111,18 @@ export interface Post {
   video_url?: string;
   tags?: string[];
   status: 'DRAFT' | 'PUBLISHED';
+  comments_enabled?: boolean;
   author_id: string;
   published_at?: string;
+  // Só leitura: onde o post já foi publicado (a API ignora `redes` no POST e no PUT).
+  redes?: { facebook?: RedeDoPost; instagram?: RedeDoPost };
   created_at: string;
   updated_at: string;
+}
+
+export interface RedeDoPost {
+  publicado_em?: string;
+  id?: string;
 }
 
 export const blogApi = {
@@ -158,13 +175,51 @@ export const blogApi = {
   },
 
   getUploadURL: async (filename: string, contentType: string, size: number): Promise<{ url: string, public_url: string }> => {
-    const data = await fetchWithAuth('/admin/blog/media/upload-url', {
-      method: 'POST',
-      body: JSON.stringify({ filename, content_type: contentType, size }),
-    });
+    let data;
+    try {
+      data = await fetchWithAuth('/admin/blog/media/upload-url', {
+        method: 'POST',
+        body: JSON.stringify({ filename, content_type: contentType, size }),
+      });
+    } catch (err) {
+      // 409 cota_de_imagens: o blog gratuito chegou ao limite de imagens.
+      if (err instanceof ErroDaApi && err.status === 409 && err.message === 'cota_de_imagens') {
+        throw new ErroDaApi(MENSAGEM_COTA_DE_IMAGENS, 409);
+      }
+      throw err;
+    }
     return { url: data.upload_url, public_url: data.public_url };
   },
 };
+// IA do editor (GET/POST /admin/blog/ia...): situação da conta e rascunho do post.
+export interface SituacaoDaIa {
+  disponivel: boolean;
+  motivo?: string;
+}
+
+export interface RascunhoDaIa {
+  title: string;
+  excerpt: string;
+  content_md: string;
+  seo: { meta_title: string; meta_description: string };
+}
+
+export type PedidoDeTrecho = 'melhorar' | 'encurtar' | 'expandir' | 'simplificar' | 'livre';
+
+export interface TrechoDaIa {
+  texto: string;
+}
+
+export const iaApi = {
+  situacao: (): Promise<SituacaoDaIa> => fetchWithAuth('/admin/blog/ia'),
+
+  rascunho: (corpo: { tema: string; palavras_chave: string[] }, signal?: AbortSignal): Promise<RascunhoDaIa> =>
+    fetchWithAuth('/admin/blog/ia/rascunho', { method: 'POST', body: JSON.stringify(corpo), signal }),
+
+  trecho: (corpo: { trecho: string; pedido: PedidoDeTrecho; instrucao: string }, signal?: AbortSignal): Promise<TrechoDaIa> =>
+    fetchWithAuth('/admin/blog/ia/trecho', { method: 'POST', body: JSON.stringify(corpo), signal }),
+};
+
 export interface PendingTermItem {
   type: string;
   term_id: string;
@@ -180,6 +235,158 @@ export interface TermsStatusResponse {
 
 export const termsApi = {
   getStatus: (): Promise<TermsStatusResponse> => fetchWithAuth('/me/terms/status'),
+};
+
+// GET/PUT /admin/blog/config: modo dos comentários do blog e quantos comentários
+// novos esperam o moderador.
+export type ModoDeComentarios = 'desligados' | 'publicar' | 'aprovar';
+
+export interface ConfigDoBlog {
+  comentarios_modo: ModoDeComentarios;
+  comentarios_novos: number;
+  // Blog gratuito: endereço em unumblog.app ("" no blog dentro do site).
+  endereco?: string;
+  gratuito?: boolean;
+  imagens_usadas_bytes?: number;
+  // Aparência do blog gratuito (cabeçalho).
+  titulo?: string;
+  descricao?: string;
+  logo_url?: string;
+  contato?: ContatoDoBlog | null;
+}
+
+export type ContatoDoBlog = { tipo: 'whatsapp' | 'link'; valor: string };
+
+export interface AparenciaDoBlog {
+  titulo: string;
+  descricao: string;
+  logo_url: string;
+  contato: ContatoDoBlog | null;
+}
+
+// POST /admin/blog/presenca: registra que o dono entrou no painel (blog gratuito).
+export const presencaApi = {
+  registrar: (): Promise<void> => fetchWithAuth('/admin/blog/presenca', { method: 'POST' }),
+};
+
+export const configApi = {
+  get: (): Promise<ConfigDoBlog> => fetchWithAuth('/admin/blog/config'),
+
+  put: (comentarios_modo: ModoDeComentarios): Promise<ConfigDoBlog> =>
+    fetchWithAuth('/admin/blog/config', { method: 'PUT', body: JSON.stringify({ comentarios_modo }) }),
+
+  putAparencia: (aparencia: AparenciaDoBlog): Promise<ConfigDoBlog> =>
+    fetchWithAuth('/admin/blog/config', { method: 'PUT', body: JSON.stringify(aparencia) }),
+};
+
+// /admin/blog/comentarios: a fila de moderação do blog.
+export type SituacaoDaLista = 'esperando' | 'publicados' | 'recusados';
+
+export interface RespostaDoComentario {
+  texto: string;
+  criado_em: string;
+}
+
+export interface Comentario {
+  id: string;
+  nome: string;
+  email: string;
+  texto: string;
+  criado_em: string;
+  situacao: string;
+  post: { id: string; title: string };
+  resposta: RespostaDoComentario | null;
+}
+
+export interface PaginaDeComentarios {
+  itens: Comentario[];
+  cursor: string | null;
+}
+
+const caminhoDoComentario = (id: string) => `/admin/blog/comentarios/${encodeURIComponent(id)}`;
+
+export const comentariosApi = {
+  listar: (situacao: SituacaoDaLista, cursor?: string | null): Promise<PaginaDeComentarios> => {
+    let query = `?situacao=${situacao}`;
+    if (cursor) query += `&cursor=${encodeURIComponent(cursor)}`;
+    return fetchWithAuth(`/admin/blog/comentarios${query}`);
+  },
+
+  vistos: (): Promise<{ comentarios_novos: number }> =>
+    fetchWithAuth('/admin/blog/comentarios/vistos', { method: 'POST' }),
+
+  aprovar: (id: string): Promise<Comentario> =>
+    fetchWithAuth(`${caminhoDoComentario(id)}/aprovar`, { method: 'POST' }),
+
+  recusar: (id: string): Promise<Comentario> =>
+    fetchWithAuth(`${caminhoDoComentario(id)}/recusar`, { method: 'POST' }),
+
+  apagar: (id: string): Promise<void> => fetchWithAuth(caminhoDoComentario(id), { method: 'DELETE' }),
+
+  responder: (id: string, texto: string): Promise<Comentario> =>
+    fetchWithAuth(`${caminhoDoComentario(id)}/resposta`, { method: 'PUT', body: JSON.stringify({ texto }) }),
+
+  apagarResposta: (id: string): Promise<Comentario> =>
+    fetchWithAuth(`${caminhoDoComentario(id)}/resposta`, { method: 'DELETE' }),
+};
+
+// /admin/blog/redes: a conexão do blog com o Facebook e o Instagram, e a publicação
+// de um post nelas.
+export interface SituacaoDasRedes {
+  disponivel: boolean;
+  // "" quando disponível; senão flag, plano ou config.
+  motivo?: string;
+  meta_app_id?: string;
+  meta?: { conectada: boolean; caida: boolean; pagina: string; instagram: string };
+}
+
+export interface PaginaDaMeta {
+  id: string;
+  nome: string;
+  instagram: string;
+}
+
+export interface RespostaDeConectar {
+  conectada: boolean;
+  paginas?: PaginaDaMeta[];
+}
+
+export interface RedesDoPost {
+  facebook: { conectado: boolean; publicado_em?: string | null };
+  instagram: { conectado: boolean; publicado_em?: string | null; capa_pronta: boolean };
+  legendas: { facebook: string; instagram: string };
+}
+
+export type PedidoDeRede = { legenda: string } | null;
+
+export interface PedidoDePublicarNasRedes {
+  chave: string;
+  facebook: PedidoDeRede;
+  instagram: PedidoDeRede;
+}
+
+export type ResultadoDaRede = { ok: true; url?: string } | { ok: false; erro: string } | null;
+
+export interface ResultadoDePublicarNasRedes {
+  facebook: ResultadoDaRede;
+  instagram: ResultadoDaRede;
+}
+
+export const redesApi = {
+  situacao: (): Promise<SituacaoDasRedes> => fetchWithAuth('/admin/blog/redes'),
+
+  conectar: (code: string, redirect_uri: string): Promise<RespostaDeConectar> =>
+    fetchWithAuth('/admin/blog/redes/meta/conectar', { method: 'POST', body: JSON.stringify({ code, redirect_uri }) }),
+
+  escolherPagina: (page_id: string): Promise<SituacaoDasRedes> =>
+    fetchWithAuth('/admin/blog/redes/meta/pagina', { method: 'PUT', body: JSON.stringify({ page_id }) }),
+
+  desconectar: (): Promise<void> => fetchWithAuth('/admin/blog/redes/meta', { method: 'DELETE' }),
+
+  doPost: (id: string): Promise<RedesDoPost> => fetchWithAuth(`/admin/blog/posts/${encodeURIComponent(id)}/redes`),
+
+  publicar: (id: string, pedido: PedidoDePublicarNasRedes): Promise<ResultadoDePublicarNasRedes> =>
+    fetchWithAuth(`/admin/blog/posts/${encodeURIComponent(id)}/redes`, { method: 'POST', body: JSON.stringify(pedido) }),
 };
 
 export const acessosApi = {
