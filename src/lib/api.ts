@@ -323,6 +323,65 @@ export const comentariosApi = {
     fetchWithAuth(`${caminhoDoComentario(id)}/resposta`, { method: 'DELETE' }),
 };
 
+// /admin/blog/redes: a conexão do blog com o Facebook e o Instagram, e a publicação
+// de um post nelas.
+export interface SituacaoDasRedes {
+  disponivel: boolean;
+  // "" quando disponível; senão flag, plano ou config.
+  motivo?: string;
+  meta_app_id?: string;
+  meta?: { conectada: boolean; caida: boolean; pagina: string; instagram: string };
+}
+
+export interface PaginaDaMeta {
+  id: string;
+  nome: string;
+  instagram: string;
+}
+
+export interface RespostaDeConectar {
+  conectada: boolean;
+  paginas?: PaginaDaMeta[];
+}
+
+export interface RedesDoPost {
+  facebook: { conectado: boolean; publicado_em?: string | null };
+  instagram: { conectado: boolean; publicado_em?: string | null; capa_pronta: boolean };
+  legendas: { facebook: string; instagram: string };
+}
+
+export type PedidoDeRede = { legenda: string } | null;
+
+export interface PedidoDePublicarNasRedes {
+  chave: string;
+  facebook: PedidoDeRede;
+  instagram: PedidoDeRede;
+}
+
+export type ResultadoDaRede = { ok: true; url?: string } | { ok: false; erro: string } | null;
+
+export interface ResultadoDePublicarNasRedes {
+  facebook: ResultadoDaRede;
+  instagram: ResultadoDaRede;
+}
+
+export const redesApi = {
+  situacao: (): Promise<SituacaoDasRedes> => fetchWithAuth('/admin/blog/redes'),
+
+  conectar: (code: string, redirect_uri: string): Promise<RespostaDeConectar> =>
+    fetchWithAuth('/admin/blog/redes/meta/conectar', { method: 'POST', body: JSON.stringify({ code, redirect_uri }) }),
+
+  escolherPagina: (page_id: string): Promise<SituacaoDasRedes> =>
+    fetchWithAuth('/admin/blog/redes/meta/pagina', { method: 'PUT', body: JSON.stringify({ page_id }) }),
+
+  desconectar: (): Promise<void> => fetchWithAuth('/admin/blog/redes/meta', { method: 'DELETE' }),
+
+  doPost: (id: string): Promise<RedesDoPost> => fetchWithAuth(`/admin/blog/posts/${encodeURIComponent(id)}/redes`),
+
+  publicar: (id: string, pedido: PedidoDePublicarNasRedes): Promise<ResultadoDePublicarNasRedes> =>
+    fetchWithAuth(`/admin/blog/posts/${encodeURIComponent(id)}/redes`, { method: 'POST', body: JSON.stringify(pedido) }),
+};
+
 export const acessosApi = {
   get: (): Promise<MeusAcessos> => fetchWithAuth('/me/acessos'),
 };
