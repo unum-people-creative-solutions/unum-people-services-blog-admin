@@ -10,6 +10,7 @@ import PostForm from '@/components/blog/PostForm';
 import { blogApi, mensagemDeErro, type Post } from '@/lib/api';
 import { useAcessosDoBlog } from '@/hooks/useAcessosDoBlog';
 import { useIaDoBlog } from '@/hooks/useIaDoBlog';
+import { useConfigDoBlog } from '@/hooks/useConfigDoBlog';
 import { useAuthStore } from '@/store/useAuthStore';
 
 export default function EditPostPage() {
@@ -19,6 +20,7 @@ export default function EditPostPage() {
   const { activeTenantName } = useAuthStore();
   const { pode, podeEditarPost } = useAcessosDoBlog();
   const ia = useIaDoBlog();
+  const { data: config } = useConfigDoBlog();
 
   // Query para buscar dados do post
   const { data: post, isLoading, isError, error } = useQuery({
@@ -132,6 +134,7 @@ export default function EditPostPage() {
             isLoading={mutation.isPending}
             podeEnviarImagem={pode('blog.midia.enviar')}
             podePublicar={pode('blog.post.publicar')}
+            comentariosModo={config?.comentarios_modo ?? null}
             ia={podeEditarPost(post) ? ia : null}
           />
         )}

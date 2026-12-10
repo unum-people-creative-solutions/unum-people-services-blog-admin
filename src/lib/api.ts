@@ -105,6 +105,7 @@ export interface Post {
   video_url?: string;
   tags?: string[];
   status: 'DRAFT' | 'PUBLISHED';
+  comments_enabled?: boolean;
   author_id: string;
   published_at?: string;
   created_at: string;
