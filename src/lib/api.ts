@@ -222,7 +222,16 @@ export type ModoDeComentarios = 'desligados' | 'publicar' | 'aprovar';
 export interface ConfigDoBlog {
   comentarios_modo: ModoDeComentarios;
   comentarios_novos: number;
+  // Blog gratuito: endereço em unumblog.app ("" no blog dentro do site).
+  endereco?: string;
+  gratuito?: boolean;
+  imagens_usadas_bytes?: number;
 }
+
+// POST /admin/blog/presenca: registra que o dono entrou no painel (blog gratuito).
+export const presencaApi = {
+  registrar: (): Promise<void> => fetchWithAuth('/admin/blog/presenca', { method: 'POST' }),
+};
 
 export const configApi = {
   get: (): Promise<ConfigDoBlog> => fetchWithAuth('/admin/blog/config'),

@@ -6,6 +6,7 @@ import { AlertTriangle, Settings } from 'lucide-react';
 import { configApi, mensagemDeErro, type ConfigDoBlog, type ModoDeComentarios } from '@/lib/api';
 import { useAcessosDoBlog } from '@/hooks/useAcessosDoBlog';
 import { chaveDaConfig, useConfigDoBlog } from '@/hooks/useConfigDoBlog';
+import EnderecoDoBlog from '@/components/EnderecoDoBlog';
 import MenuDoPainel from '@/components/MenuDoPainel';
 import TenantSwitcher from '@/components/TenantSwitcher';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -122,7 +123,8 @@ export default function ConfiguracoesPage() {
   } else {
     // key: trocar de empresa recomeça a seção com o modo da nova.
     corpo = (
-      <div className="p-8">
+      <div className="p-8 space-y-6">
+        <EnderecoDoBlog endereco={config.data.endereco} />
         <SecaoComentarios key={activeTenantId} config={config.data} tenantId={activeTenantId} />
       </div>
     );
