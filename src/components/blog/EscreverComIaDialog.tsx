@@ -14,6 +14,7 @@ import {
 } from '@/lib/ia';
 import { useFecharComEscape } from '@/hooks/useFecharComEscape';
 import { usePedidoDaIa } from '@/hooks/usePedidoDaIa';
+import { BOTAO_SECUNDARIO_DA_IA } from './botaoDaIa';
 
 interface EscreverComIaDialogProps {
   // O formulário já tem título, resumo ou texto: o rascunho só entra depois da confirmação.
@@ -75,7 +76,7 @@ export function EscreverComIaDialog({ formularioTemConteudo, onRascunho, onFecha
               <button
                 type="button"
                 onClick={onFechar}
-                className="px-4 py-2 rounded-lg border border-slate-700 text-sm font-semibold text-slate-200 hover:bg-slate-800 transition"
+                className={BOTAO_SECUNDARIO_DA_IA}
               >
                 Cancelar
               </button>
@@ -149,7 +150,7 @@ export function EscreverComIaDialog({ formularioTemConteudo, onRascunho, onFecha
               <button
                 type="button"
                 onClick={onFechar}
-                className="px-4 py-2 rounded-lg border border-slate-700 text-sm font-semibold text-slate-200 hover:bg-slate-800 transition"
+                className={BOTAO_SECUNDARIO_DA_IA}
               >
                 Cancelar
               </button>

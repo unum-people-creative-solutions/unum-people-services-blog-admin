@@ -7,6 +7,7 @@ import { iaApi, type PedidoDeTrecho } from '@/lib/api';
 import { INSTRUCAO_MAX, MSG_TEXTO_MUDOU, PEDIDOS_PRONTOS, ehTrechoDaIa } from '@/lib/ia';
 import { useFecharComEscape } from '@/hooks/useFecharComEscape';
 import { usePedidoDaIa } from '@/hooks/usePedidoDaIa';
+import { BOTAO_SECUNDARIO_DA_IA } from './botaoDaIa';
 
 interface ReescreverComIaDialogProps {
   // O trecho que estava selecionado quando o autor pediu.
@@ -30,7 +31,6 @@ export function ReescreverComIaDialog({ trecho, onUsar, onFechar }: ReescreverCo
 
   const instrucaoLivre = livre.trim();
   const escrevendo = etapa === 'escrevendo';
-  const botao = 'px-4 py-2 rounded-lg border border-slate-700 text-sm font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50 transition';
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
@@ -61,7 +61,7 @@ export function ReescreverComIaDialog({ trecho, onUsar, onFechar }: ReescreverCo
               </p>
             )}
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={onFechar} className={botao}>
+              <button type="button" onClick={onFechar} className={BOTAO_SECUNDARIO_DA_IA}>
                 Descartar
               </button>
               <button
@@ -80,7 +80,7 @@ export function ReescreverComIaDialog({ trecho, onUsar, onFechar }: ReescreverCo
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-2">
               {PEDIDOS_PRONTOS.map(({ pedido, rotulo }) => (
-                <button key={pedido} type="button" disabled={escrevendo} onClick={() => pedir(pedido, '')} className={botao}>
+                <button key={pedido} type="button" disabled={escrevendo} onClick={() => pedir(pedido, '')} className={BOTAO_SECUNDARIO_DA_IA}>
                   {rotulo}
                 </button>
               ))}
@@ -125,7 +125,7 @@ export function ReescreverComIaDialog({ trecho, onUsar, onFechar }: ReescreverCo
             )}
 
             <div className="flex justify-end">
-              <button type="button" onClick={onFechar} className={botao}>
+              <button type="button" onClick={onFechar} className={BOTAO_SECUNDARIO_DA_IA}>
                 Cancelar
               </button>
             </div>
