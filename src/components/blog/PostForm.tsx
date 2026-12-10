@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as zod from 'zod';
@@ -22,11 +22,15 @@ import {
   UploadCloud,
   FileImage,
   AlertCircle,
-  HelpCircle
+  HelpCircle,
+  Sparkles
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { blogApi, Post } from '@/lib/api';
+import { blogApi, Post, type RascunhoDaIa } from '@/lib/api';
+import type { IaDoBlog } from '@/hooks/useIaDoBlog';
+import { LINK_DOS_PLANOS, MSG_IA_PLANO } from '@/lib/ia';
+import { EscreverComIaDialog } from './EscreverComIaDialog';
 import { isSessionImageUrl, registerSessionImageUrl, waitForSessionImages, watchUntilReady } from '@/lib/sessionImageUrls';
 import { CapaEmPreparacao } from './CapaEmPreparacao';
 import { youtubeVideoId } from '@/lib/youtube';
@@ -66,12 +70,15 @@ interface PostFormProps {
   isLoading: boolean;
   podeEnviarImagem?: boolean;
   podePublicar?: boolean;
+  // Situação da IA para quem está no editor: 'plano' mostra o botão desligado; null/ausente, nada.
+  ia?: IaDoBlog;
 }
 
-export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarImagem = false, podePublicar = false }: PostFormProps) {
+export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarImagem = false, podePublicar = false, ia = null }: PostFormProps) {
   const [activeTab, setActiveTab] = useState<'editor' | 'preview'>('editor');
   const [tags, setTags] = useState<string[]>(initialData?.tags || []);
   const [tagInput, setTagInput] = useState('');
+  const [iaAberta, setIaAberta] = useState(false);
   const [mediaType, setMediaType] = useState<'IMAGE' | 'YOUTUBE'>(initialData?.video_url ? 'YOUTUBE' : 'IMAGE');
   
   // States de upload de imagem
@@ -224,6 +231,23 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
     }, 50);
   };
 
+  // "Escrever com IA": o rascunho vai aos campos; quem grava o post são os botões de salvar.
+  const formularioTemConteudo = () => {
+    const { title, excerpt, content_md } = getValues();
+    return [title, excerpt, content_md].some((v) => (v ?? '').trim() !== '');
+  };
+
+  const preencherComRascunho = (r: RascunhoDaIa) => {
+    const opcoes = { shouldDirty: true, shouldValidate: true };
+    setValue('title', r.title, opcoes);
+    setValue('excerpt', r.excerpt, opcoes);
+    setValue('content_md', r.content_md, opcoes);
+    setValue('seo.meta_title', r.seo.meta_title, opcoes);
+    setValue('seo.meta_description', r.seo.meta_description, opcoes);
+  };
+
+  const fecharIa = useCallback(() => setIaAberta(false), []);
+
   const submitPost = (data: PostFormData, status?: 'PUBLISHED') => {
     // A mídia destacada é a foto OU o vídeo (blog-video D1): o envio tira a que
     // não está escolhida, e a API limpa o campo vazio na edição.
@@ -256,6 +280,28 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
         
         {/* Coluna Central / Form Principal */}
         <div className="lg:col-span-2 space-y-6">
+          {ia && (
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={ia === 'plano'}
+                onClick={() => setIaAberta(true)}
+                className="flex items-center gap-2 px-4 py-2 bg-slate-900 border border-slate-700 hover:bg-slate-800 disabled:opacity-50 disabled:hover:bg-slate-900 text-sm font-semibold text-slate-100 rounded-lg transition"
+              >
+                <Sparkles className="w-4 h-4 text-accent-400" aria-hidden="true" />
+                Escrever com IA
+              </button>
+              {ia === 'plano' && (
+                <p className="text-xs text-slate-400">
+                  {MSG_IA_PLANO}{' '}
+                  <a href={LINK_DOS_PLANOS} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent-400 hover:underline">
+                    Conhecer os planos
+                  </a>
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="p-6 rounded-xl bg-slate-900/40 border border-slate-800/80 backdrop-blur-md space-y-4">
             
             {/* Titulo */}
@@ -595,6 +641,13 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
 
         </div>
       </div>
+      {iaAberta && ia === 'disponivel' && (
+        <EscreverComIaDialog
+          formularioTemConteudo={formularioTemConteudo}
+          onRascunho={preencherComRascunho}
+          onFechar={fecharIa}
+        />
+      )}
     </form>
   );
 }

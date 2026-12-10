@@ -7,12 +7,14 @@ import Link from 'next/link';
 import PostForm from '@/components/blog/PostForm';
 import { blogApi, mensagemDeErro } from '@/lib/api';
 import { useAcessosDoBlog } from '@/hooks/useAcessosDoBlog';
+import { useIaDoBlog } from '@/hooks/useIaDoBlog';
 import { useAuthStore } from '@/store/useAuthStore';
 
 export default function NewPostPage() {
   const router = useRouter();
   const { activeTenantName } = useAuthStore();
   const { pode } = useAcessosDoBlog();
+  const ia = useIaDoBlog();
 
   const mutation = useMutation({
     mutationFn: blogApi.createPost,
@@ -71,6 +73,7 @@ export default function NewPostPage() {
           isLoading={mutation.isPending}
           podeEnviarImagem={pode('blog.midia.enviar')}
           podePublicar={pode('blog.post.publicar')}
+          ia={pode('blog.post.criar') ? ia : null}
         />
       </div>
     </main>

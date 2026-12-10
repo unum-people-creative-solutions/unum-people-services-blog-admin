@@ -8,6 +8,7 @@ import Link from 'next/link';
 import PostForm from '@/components/blog/PostForm';
 import { blogApi, mensagemDeErro, type Post } from '@/lib/api';
 import { useAcessosDoBlog } from '@/hooks/useAcessosDoBlog';
+import { useIaDoBlog } from '@/hooks/useIaDoBlog';
 import { useAuthStore } from '@/store/useAuthStore';
 
 export default function EditPostPage() {
@@ -15,7 +16,8 @@ export default function EditPostPage() {
   const params = useParams();
   const id = params.id as string;
   const { activeTenantName } = useAuthStore();
-  const { pode } = useAcessosDoBlog();
+  const { pode, podeEditarPost } = useAcessosDoBlog();
+  const ia = useIaDoBlog();
 
   // Query para buscar dados do post
   const { data: post, isLoading, isError, error } = useQuery({
@@ -128,6 +130,7 @@ export default function EditPostPage() {
             isLoading={mutation.isPending}
             podeEnviarImagem={pode('blog.midia.enviar')}
             podePublicar={pode('blog.post.publicar')}
+            ia={podeEditarPost(post) ? ia : null}
           />
         )}
       </div>
