@@ -385,6 +385,31 @@ describe('Seção Aparência', () => {
     expect(liberarBlob).toHaveBeenCalledWith(BLOB)
   })
 
+  it('sair da tela com o envio do logo em andamento não deixa vigia nem arquivo local', async () => {
+    // O PUT do arquivo fica pendente até o teste responder.
+    let terminarEnvio: (status: number) => void = () => {}
+    const padrao = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation((url: unknown, init: RequestInit = {}) => {
+      if (caminho(url) === URL_DO_ENVIO) {
+        return new Promise<Response>((resolve) => {
+          terminarEnvio = (status) => resolve(new Response(null, { status }))
+        })
+      }
+      return padrao(url, init)
+    })
+    await abrirAparencia(configBase({ logo_url: '' }))
+    await escolherLogo()
+    await waitFor(() => expect(chamadasA(URL_DO_ENVIO, 'PUT')).toHaveLength(1))
+
+    cleanup()
+    await act(async () => {
+      terminarEnvio(200)
+      await new Promise((r) => setTimeout(r, 1500))
+    })
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'HEAD')).toHaveLength(0)
+    expect(criarBlob).not.toHaveBeenCalled()
+  })
+
   it('Salvar aparência manda os quatro campos e confirma', async () => {
     await abrirAparencia()
     await salvar()

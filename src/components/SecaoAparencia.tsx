@@ -81,6 +81,9 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
   const [previaLocal, setPreviaLocal] = useState<string | null>(null);
   const previaRef = useRef<string | null>(null);
   const cancelarVigia = useRef<(() => void) | null>(null);
+  // O envio termina depois de `await`s: se a seção saiu da tela nesse meio, não há o que mostrar
+  // e o cleanup abaixo já rodou, então nem a vigia nem o `blob:` podem nascer.
+  const montado = useRef(true);
 
   function soltarPrevia() {
     cancelarVigia.current?.();
@@ -91,7 +94,9 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
   }
 
   useEffect(() => {
+    montado.current = true;
     return () => {
+      montado.current = false;
       cancelarVigia.current?.();
       if (previaRef.current) URL.revokeObjectURL(previaRef.current);
     };
@@ -137,6 +142,7 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
     try {
       const { url, public_url } = await blogApi.getUploadURL(arquivo.name, arquivo.type, arquivo.size);
       const resposta = await fetch(url, { method: 'PUT', headers: { 'Content-Type': arquivo.type }, body: arquivo });
+      if (!montado.current) return;
       if (!resposta.ok) throw new Error('Erro ao enviar imagem ao S3');
       soltarPrevia();
       const local = URL.createObjectURL(arquivo);
