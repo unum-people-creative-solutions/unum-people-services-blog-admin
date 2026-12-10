@@ -9,7 +9,7 @@ import NewPostPage from '@/app/posts/new/page'
 import EditPostPage from '@/app/posts/[id]/edit/page'
 import ComentariosPage from '@/app/comentarios/page'
 import ConfiguracoesPage from '@/app/configuracoes/page'
-import { acessosApi, blogApi, configApi, iaApi, type MeusAcessos, type Post } from '@/lib/api'
+import { acessosApi, blogApi, comentariosApi, configApi, iaApi, type MeusAcessos, type Post } from '@/lib/api'
 import { useAuthStore } from '@/store/useAuthStore'
 
 // spec: blog-comentarios COM-34 (o mesmo menu nas cinco telas do painel).
@@ -29,6 +29,7 @@ vi.mock('@/lib/api', async () => {
     ...real,
     acessosApi: { get: vi.fn() },
     configApi: { get: vi.fn(), put: vi.fn() },
+    comentariosApi: { vistos: vi.fn(), listar: vi.fn() },
     iaApi: { situacao: vi.fn() },
     blogApi: { listPosts: vi.fn(), getPost: vi.fn() },
   }
@@ -76,6 +77,8 @@ describe('Menu nas telas do painel', () => {
     useAuthStore.setState({ token: tokenCom({ sub: 'sub-ana', name: 'Ana Souza', email: 'ana@test.com' }), activeTenantId: 'tenant-1', activeTenantName: 'Loja', isAuthenticated: true, isAdmin: false })
     vi.mocked(acessosApi.get).mockResolvedValue(acessos)
     vi.mocked(configApi.get).mockResolvedValue({ comentarios_modo: 'aprovar', comentarios_novos: 0 })
+    vi.mocked(comentariosApi.vistos).mockResolvedValue({ comentarios_novos: 0 })
+    vi.mocked(comentariosApi.listar).mockResolvedValue({ itens: [], cursor: null })
     vi.mocked(iaApi.situacao).mockResolvedValue({ disponivel: false })
     vi.mocked(blogApi.listPosts).mockResolvedValue({ posts: [], last_key: '' })
     vi.mocked(blogApi.getPost).mockResolvedValue(post)

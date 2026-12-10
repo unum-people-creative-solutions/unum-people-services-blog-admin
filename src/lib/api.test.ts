@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { blogApi, cobrancaApi, configApi, ErroDaApi, EVENTO_COBRANCA_BLOQUEADA } from './api';
+import { blogApi, cobrancaApi, comentariosApi, configApi, ErroDaApi, EVENTO_COBRANCA_BLOQUEADA } from './api';
 import { useAuthStore } from '@/store/useAuthStore';
 import type { ResumoDeCobranca } from '@/types/cobranca';
 
@@ -197,5 +197,73 @@ describe('configApi', () => {
     expect(String(url)).toMatch(/\/admin\/blog\/config$/);
     expect(init.method).toBe('PUT');
     expect(JSON.parse(init.body)).toEqual({ comentarios_modo: 'aprovar' });
+  });
+});
+
+describe('comentariosApi', () => {
+  const mockFetch = vi.fn();
+  const comentario = { id: 'c-1', nome: 'Ana', resposta: null };
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', mockFetch);
+    mockFetch.mockReset();
+    mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => comentario });
+    useAuthStore.setState({ token: 'mock-token', activeTenantId: 'tenant-1' });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function chamada() {
+    const [url, init] = mockFetch.mock.calls[0];
+    return { caminho: String(url).replace(/^https?:\/\/[^/]+/, ''), metodo: init.method ?? 'GET', corpo: init.body };
+  }
+
+  it('listar pede GET /admin/blog/comentarios com a situação e, quando há, o cursor', async () => {
+    await comentariosApi.listar('esperando');
+    expect(chamada()).toEqual({ caminho: '/admin/blog/comentarios?situacao=esperando', metodo: 'GET', corpo: undefined });
+    mockFetch.mockClear();
+    await comentariosApi.listar('recusados', 'c 2');
+    expect(chamada().caminho).toBe('/admin/blog/comentarios?situacao=recusados&cursor=c%202');
+  });
+
+  it('vistos, aprovar e recusar mandam POST sem corpo', async () => {
+    for (const [fazer, caminho] of [
+      [() => comentariosApi.vistos(), '/admin/blog/comentarios/vistos'],
+      [() => comentariosApi.aprovar('c-1'), '/admin/blog/comentarios/c-1/aprovar'],
+      [() => comentariosApi.recusar('c-1'), '/admin/blog/comentarios/c-1/recusar'],
+    ] as const) {
+      mockFetch.mockClear();
+      await fazer();
+      expect(chamada()).toEqual({ caminho, metodo: 'POST', corpo: undefined });
+    }
+  });
+
+  it('responder manda PUT .../resposta com {"texto"} e apagarResposta manda DELETE', async () => {
+    await comentariosApi.responder('c-1', 'Obrigado pelo comentário.');
+    const { caminho, metodo, corpo } = chamada();
+    expect([caminho, metodo]).toEqual(['/admin/blog/comentarios/c-1/resposta', 'PUT']);
+    expect(JSON.parse(corpo)).toEqual({ texto: 'Obrigado pelo comentário.' });
+    mockFetch.mockClear();
+    await comentariosApi.apagarResposta('c-1');
+    expect(chamada()).toEqual({ caminho: '/admin/blog/comentarios/c-1/resposta', metodo: 'DELETE', corpo: undefined });
+  });
+
+  it('apagar manda DELETE e aceita o 204 sem corpo', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 204,
+      json: async () => {
+        throw new SyntaxError('Unexpected end of JSON input');
+      },
+    });
+    await expect(comentariosApi.apagar('c-1')).resolves.toBeUndefined();
+    expect(chamada()).toEqual({ caminho: '/admin/blog/comentarios/c-1', metodo: 'DELETE', corpo: undefined });
+  });
+
+  it('um 409 vira ErroDaApi com status 409 e a mensagem comentario_mudou', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: 'comentario_mudou' }) });
+    await expect(comentariosApi.aprovar('c-1')).rejects.toMatchObject({ status: 409, message: 'comentario_mudou' });
   });
 });
