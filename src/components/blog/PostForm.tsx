@@ -263,6 +263,10 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
     setSelecao(null);
   }, [activeTab]);
 
+  // A seleção só vale enquanto o texto ainda tem o trecho ali: um rascunho da IA ou qualquer troca
+  // do texto que não passe pelo teclado deixa a seleção velha.
+  const selecaoValida = selecao && (watchContent ?? '').slice(selecao.inicio, selecao.fim) === selecao.trecho && trechoValido(selecao.trecho) ? selecao : null;
+
   const fecharReescrita = useCallback(() => setReescrevendo(null), []);
 
   // "Reescrever com IA": lê o trecho que o autor selecionou no texto.
@@ -422,11 +426,11 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
                   <button type="button" onClick={() => insertMarkdown('`', '`')} title="Código em bloco" className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition"><Code className="w-3.5 h-3.5" /></button>
                   {ia === 'disponivel' && (
                     <>
-                      {!(selecao && trechoValido(selecao.trecho)) && <span className="ml-2 text-xs text-slate-500">{MSG_SELECIONE}</span>}
+                      {!selecaoValida && <span className="ml-2 text-xs text-slate-500">{MSG_SELECIONE}</span>}
                       <button
                         type="button"
-                        disabled={!(selecao && trechoValido(selecao.trecho))}
-                        onClick={() => setReescrevendo(selecao)}
+                        disabled={!selecaoValida}
+                        onClick={() => setReescrevendo(selecaoValida)}
                         className="ml-1 flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50 disabled:hover:bg-transparent rounded transition"
                       >
                         <WandSparkles className="w-3.5 h-3.5 text-accent-400" aria-hidden="true" />

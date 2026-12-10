@@ -7,7 +7,7 @@ import NewPostPage from './new/page'
 import EditPostPage from './[id]/edit/page'
 import { acessosApi, blogApi } from '@/lib/api'
 import { useAuthStore } from '@/store/useAuthStore'
-import { acessos, comQuery, json, pendente, semResposta, stubIa, tokenCom, umPost, type Rotas } from './editor.ia.helpers'
+import { RASCUNHO, acessos, comQuery, json, pendente, semResposta, stubIa, tokenCom, umPost, type Rotas } from './editor.ia.helpers'
 
 // spec: blog-ia-no-post (painel), S2 critérios 1 a 10 — "Reescrever com IA" no texto do post.
 
@@ -146,6 +146,25 @@ describe('Reescrever com IA', () => {
       selecionar(0, 40)
 
       expect(screen.getByRole('button', { name: 'Reescrever com IA' })).toBeEnabled()
+    })
+
+    it('C43: depois que "Escrever com IA" troca o texto, a seleção antiga não vale: "Reescrever com IA" desliga e não chama a API', async () => {
+      const ia = await abrirEditor({ rascunho: json(200, RASCUNHO) })
+      selecionar(INICIO, FIM)
+      expect(screen.getByRole('button', { name: 'Reescrever com IA' })).toBeEnabled()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Escrever com IA' }))
+      fireEvent.change(await screen.findByLabelText('Sobre o que é o post?'), { target: { value: 'Dicas para dormir melhor' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Escrever' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Substituir' }))
+      await waitFor(() => expect(texto()).toHaveValue(RASCUNHO.content_md))
+
+      const botao = screen.getByRole('button', { name: 'Reescrever com IA' })
+      expect(botao).toBeDisabled()
+      expect(screen.getByText(SELECIONE)).toBeInTheDocument()
+      fireEvent.click(botao)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(ia.de('/admin/blog/ia/trecho')).toHaveLength(0)
     })
 
     it('C32: a seleção acompanha o texto: reduzir a 19 desliga, selecionar de novo liga, digitar desliga', async () => {
