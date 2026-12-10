@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { ArrowLeft, Loader2, AlertCircle, Building2 } from 'lucide-react';
 import Link from 'next/link';
+import MenuDoPainel from '@/components/MenuDoPainel';
 import PostForm from '@/components/blog/PostForm';
 import { blogApi, mensagemDeErro, type Post } from '@/lib/api';
 import { useAcessosDoBlog } from '@/hooks/useAcessosDoBlog';
@@ -77,7 +78,8 @@ export default function EditPostPage() {
       <div className="absolute top-0 right-0 w-96 h-96 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.06),transparent_60%)] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto space-y-6">
-        
+        <MenuDoPainel />
+
         {/* Breadcrumb / Back Link */}
         <div className="flex items-center gap-3">
           <Link

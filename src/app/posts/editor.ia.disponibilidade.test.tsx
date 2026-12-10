@@ -15,6 +15,7 @@ import { acessos, comQuery, json, stubIa, tokenCom, umPost } from './editor.ia.h
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
   useParams: () => ({ id: 'post-1' }),
+  usePathname: () => '/posts/post-1/edit',
 }))
 
 vi.mock('@/lib/api', async () => {

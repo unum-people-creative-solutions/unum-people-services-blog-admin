@@ -21,6 +21,7 @@ vi.mock('@/lib/api', async () => {
       publishPost: vi.fn(),
       unpublishPost: vi.fn(),
     },
+    configApi: { get: vi.fn(() => Promise.resolve({ comentarios_modo: 'desligados', comentarios_novos: 0 })) },
     // Editor do Blog: todas as ações (gestao-de-acesso-f4 RF-06).
     acessosApi: {
       get: vi.fn(() => Promise.resolve({

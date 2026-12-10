@@ -211,6 +211,22 @@ export const termsApi = {
   getStatus: (): Promise<TermsStatusResponse> => fetchWithAuth('/me/terms/status'),
 };
 
+// GET/PUT /admin/blog/config: modo dos comentários do blog e quantos comentários
+// novos esperam o moderador.
+export type ModoDeComentarios = 'desligados' | 'publicar' | 'aprovar';
+
+export interface ConfigDoBlog {
+  comentarios_modo: ModoDeComentarios;
+  comentarios_novos: number;
+}
+
+export const configApi = {
+  get: (): Promise<ConfigDoBlog> => fetchWithAuth('/admin/blog/config'),
+
+  put: (comentarios_modo: ModoDeComentarios): Promise<ConfigDoBlog> =>
+    fetchWithAuth('/admin/blog/config', { method: 'PUT', body: JSON.stringify({ comentarios_modo }) }),
+};
+
 export const acessosApi = {
   get: (): Promise<MeusAcessos> => fetchWithAuth('/me/acessos'),
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { blogApi, cobrancaApi, ErroDaApi, EVENTO_COBRANCA_BLOQUEADA } from './api';
+import { blogApi, cobrancaApi, configApi, ErroDaApi, EVENTO_COBRANCA_BLOQUEADA } from './api';
 import { useAuthStore } from '@/store/useAuthStore';
 import type { ResumoDeCobranca } from '@/types/cobranca';
 
@@ -167,5 +167,35 @@ describe('api.ts - resumo de cobrança e 403 com motivo', () => {
     expect(erro).toBeInstanceOf(ErroDaApi);
     expect((erro as ErroDaApi).status).toBe(500);
     expect((erro as ErroDaApi).message).toBe('internal_error');
+  });
+});
+
+describe('configApi', () => {
+  const mockFetch = vi.fn();
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', mockFetch);
+    mockFetch.mockReset();
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ comentarios_modo: 'aprovar', comentarios_novos: 0 }) });
+    useAuthStore.setState({ token: 'mock-token', activeTenantId: 'tenant-1' });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('get lê GET /admin/blog/config', async () => {
+    await configApi.get();
+    const [url, init] = mockFetch.mock.calls[0];
+    expect(String(url)).toMatch(/\/admin\/blog\/config$/);
+    expect(init.method).toBeUndefined();
+  });
+
+  it('put manda PUT /admin/blog/config com {"comentarios_modo": "aprovar"}', async () => {
+    await configApi.put('aprovar');
+    const [url, init] = mockFetch.mock.calls[0];
+    expect(String(url)).toMatch(/\/admin\/blog\/config$/);
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body)).toEqual({ comentarios_modo: 'aprovar' });
   });
 });

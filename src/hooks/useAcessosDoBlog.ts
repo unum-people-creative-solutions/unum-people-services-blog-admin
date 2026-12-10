@@ -12,7 +12,9 @@ export type PermissaoDoBlog =
   | 'blog.post.editar_qualquer'
   | 'blog.post.publicar'
   | 'blog.post.excluir'
-  | 'blog.midia.enviar';
+  | 'blog.midia.enviar'
+  | 'blog.comentario.moderar'
+  | 'blog.config.gerir';
 
 function subDoToken(token: string | null): string | undefined {
   if (!token) return undefined;
