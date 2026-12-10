@@ -1,15 +1,18 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { ArrowLeft, Building2 } from 'lucide-react';
 import Link from 'next/link';
 import MenuDoPainel from '@/components/MenuDoPainel';
 import PostForm from '@/components/blog/PostForm';
-import { blogApi, mensagemDeErro } from '@/lib/api';
+import PublicarNasRedes from '@/components/blog/PublicarNasRedes';
+import { blogApi, mensagemDeErro, type Post } from '@/lib/api';
 import { useAcessosDoBlog } from '@/hooks/useAcessosDoBlog';
 import { useIaDoBlog } from '@/hooks/useIaDoBlog';
 import { useConfigDoBlog } from '@/hooks/useConfigDoBlog';
+import { lerSeHaRedeParaPublicar } from '@/lib/redes';
 import { useAuthStore } from '@/store/useAuthStore';
 
 export default function NewPostPage() {
@@ -19,9 +22,20 @@ export default function NewPostPage() {
   const ia = useIaDoBlog();
   const { data: config } = useConfigDoBlog();
 
+  // Post criado já publicado, com rede conectada: a janela "Publicar nas redes" abre antes da lista.
+  const [postDasRedes, setPostDasRedes] = useState<string | null>(null);
+
   const mutation = useMutation({
-    mutationFn: blogApi.createPost,
-    onSuccess: () => {
+    mutationFn: async (data: Partial<Post>) => {
+      const criado = await blogApi.createPost(data);
+      const abrirJanela = data.status === 'PUBLISHED' && (await lerSeHaRedeParaPublicar());
+      return { id: criado.id, abrirJanela };
+    },
+    onSuccess: ({ id, abrirJanela }) => {
+      if (abrirJanela) {
+        setPostDasRedes(id);
+        return;
+      }
       router.push('/posts');
     },
   });
@@ -81,6 +95,8 @@ export default function NewPostPage() {
           ia={pode('blog.post.criar') ? ia : null}
         />
       </div>
+
+      {postDasRedes && <PublicarNasRedes postId={postDasRedes} aoFechar={() => router.push('/posts')} />}
     </main>
   );
 }

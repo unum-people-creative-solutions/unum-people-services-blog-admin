@@ -22,6 +22,8 @@ vi.mock('@/lib/api', async () => {
       unpublishPost: vi.fn(),
     },
     configApi: { get: vi.fn(() => Promise.resolve({ comentarios_modo: 'desligados', comentarios_novos: 0 })) },
+    // Redes desligadas: publicar segue como antes, sem janela (plano blog-redes S2 AC 2).
+    redesApi: { situacao: vi.fn(() => Promise.resolve({ disponivel: false, motivo: 'flag' })) },
     // Editor do Blog: todas as ações (gestao-de-acesso-f4 RF-06).
     acessosApi: {
       get: vi.fn(() => Promise.resolve({

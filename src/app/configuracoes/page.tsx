@@ -8,6 +8,7 @@ import { useAcessosDoBlog } from '@/hooks/useAcessosDoBlog';
 import { chaveDaConfig, useConfigDoBlog } from '@/hooks/useConfigDoBlog';
 import EnderecoDoBlog from '@/components/EnderecoDoBlog';
 import SecaoAparencia from '@/components/SecaoAparencia';
+import SecaoRedes from '@/components/SecaoRedes';
 import MenuDoPainel from '@/components/MenuDoPainel';
 import TenantSwitcher from '@/components/TenantSwitcher';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -147,6 +148,7 @@ export default function ConfiguracoesPage() {
         )}
         {config.data.endereco && <SecaoAparencia key={`aparencia-${activeTenantId}`} config={config.data} tenantId={activeTenantId} />}
         <SecaoComentarios key={activeTenantId} config={config.data} tenantId={activeTenantId} />
+        <SecaoRedes key={`redes-${activeTenantId}`} />
       </div>
     );
   }
