@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
 import {
@@ -13,7 +13,7 @@ import {
 } from '@/lib/api';
 import { chaveDaConfig } from '@/hooks/useConfigDoBlog';
 import { CapaEmPreparacao } from '@/components/blog/CapaEmPreparacao';
-import { watchUntilReady } from '@/lib/sessionImageUrls';
+import { usePreviaLocal } from '@/hooks/usePreviaLocal';
 
 type Campo = 'titulo' | 'descricao' | 'contato' | 'logo_url';
 type TipoDeContato = 'nenhum' | ContatoDoBlog['tipo'];
@@ -76,31 +76,8 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
   const [erro, setErro] = useState<string | null>(null);
   const [salvo, setSalvo] = useState(false);
 
-  // A `public_url` que o envio devolve só existe depois que a API processa a imagem: até o HEAD
-  // dar 200 a prévia é o próprio arquivo, como na capa do post (PostForm).
-  const [previaLocal, setPreviaLocal] = useState<string | null>(null);
-  const previaRef = useRef<string | null>(null);
-  const cancelarVigia = useRef<(() => void) | null>(null);
-  // O envio termina depois de `await`s: se a seção saiu da tela nesse meio, não há o que mostrar
-  // e o cleanup abaixo já rodou, então nem a vigia nem o `blob:` podem nascer.
-  const montado = useRef(true);
-
-  function soltarPrevia() {
-    cancelarVigia.current?.();
-    cancelarVigia.current = null;
-    if (previaRef.current) URL.revokeObjectURL(previaRef.current);
-    previaRef.current = null;
-    setPreviaLocal(null);
-  }
-
-  useEffect(() => {
-    montado.current = true;
-    return () => {
-      montado.current = false;
-      cancelarVigia.current?.();
-      if (previaRef.current) URL.revokeObjectURL(previaRef.current);
-    };
-  }, []);
+  // Até a `public_url` existir a prévia é o próprio arquivo, como na capa do post (PostForm).
+  const previaLocal = usePreviaLocal();
 
   // Qualquer edição tira a confirmação e o erro do último salvamento.
   const editar = <T,>(definir: (valor: T) => void) => (valor: T) => {
@@ -142,15 +119,8 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
     try {
       const { url, public_url } = await blogApi.getUploadURL(arquivo.name, arquivo.type, arquivo.size);
       const resposta = await fetch(url, { method: 'PUT', headers: { 'Content-Type': arquivo.type }, body: arquivo });
-      if (!montado.current) return;
       if (!resposta.ok) throw new Error('Erro ao enviar imagem ao S3');
-      soltarPrevia();
-      const local = URL.createObjectURL(arquivo);
-      previaRef.current = local;
-      setPreviaLocal(local);
-      cancelarVigia.current = watchUntilReady(public_url, () => {
-        if (previaRef.current === local) soltarPrevia();
-      });
+      previaLocal.definir(arquivo, public_url);
       setLogoUrl(public_url);
       setAvisos((antes) => ({ ...antes, logo_url: undefined }));
     } catch (err) {
@@ -253,9 +223,9 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
           Logo
         </p>
         {logoUrl &&
-          (previaLocal ? (
+          (previaLocal.previa ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={previaLocal} alt="Prévia do logo" className={CLASSE_DA_PREVIA} />
+            <img src={previaLocal.previa} alt="Prévia do logo" className={CLASSE_DA_PREVIA} />
           ) : (
             <CapaEmPreparacao src={logoUrl} alt="Prévia do logo" className={CLASSE_DA_PREVIA} />
           ))}
@@ -268,7 +238,7 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
             <button
               type="button"
               onClick={() => {
-                soltarPrevia();
+                previaLocal.soltar();
                 setLogoUrl('');
                 setSalvo(false);
               }}

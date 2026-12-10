@@ -33,7 +33,8 @@ import type { IaDoBlog } from '@/hooks/useIaDoBlog';
 import { LINK_DOS_PLANOS, MSG_IA_PLANO, MSG_SELECIONE, trechoValido } from '@/lib/ia';
 import { EscreverComIaDialog } from './EscreverComIaDialog';
 import { ReescreverComIaDialog } from './ReescreverComIaDialog';
-import { isSessionImageUrl, registerSessionImageUrl, waitForSessionImages, watchUntilReady } from '@/lib/sessionImageUrls';
+import { isSessionImageUrl, registerSessionImageUrl, waitForSessionImages } from '@/lib/sessionImageUrls';
+import { usePreviaLocal } from '@/hooks/usePreviaLocal';
 import { CapaEmPreparacao } from './CapaEmPreparacao';
 import { youtubeVideoId } from '@/lib/youtube';
 
@@ -124,16 +125,8 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
   const watchTitle = watch('title');
   const watchContent = watch('content_md');
   const watchCoverImage = watch('cover_image_url');
-  const [previewLocal, setPreviewLocal] = useState<string | null>(null);
-  const previewRef = useRef<string | null>(null);
-  const cancelarVigia = useRef<(() => void) | null>(null);
-
-  useEffect(() => {
-    return () => {
-      cancelarVigia.current?.();
-      if (previewRef.current) URL.revokeObjectURL(previewRef.current);
-    };
-  }, []);
+  const previaLocal = usePreviaLocal();
+  const previewLocal = previaLocal.previa;
 
   // Autogeracao de Slug baseada no titulo
   useEffect(() => {
@@ -192,18 +185,7 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
       xhr.onload = () => {
         if (xhr.status === 200) {
           registerSessionImageUrl(public_url);
-          if (previewRef.current) URL.revokeObjectURL(previewRef.current);
-          const local = URL.createObjectURL(file);
-          previewRef.current = local;
-          setPreviewLocal(local);
-          cancelarVigia.current?.();
-          cancelarVigia.current = watchUntilReady(public_url, () => {
-            if (previewRef.current !== local) return;
-            URL.revokeObjectURL(local);
-            previewRef.current = null;
-            cancelarVigia.current = null;
-            setPreviewLocal(null);
-          });
+          previaLocal.definir(file, public_url);
           setValue('cover_image_url', public_url, { shouldValidate: true });
           setUploading(false);
         } else {
@@ -551,9 +533,7 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
                       <button
                         type="button"
                         onClick={() => {
-                          if (previewRef.current) URL.revokeObjectURL(previewRef.current);
-                          previewRef.current = null;
-                          setPreviewLocal(null);
+                          previaLocal.soltar();
                           setValue('cover_image_url', '');
                         }}
                         className="p-1.5 bg-red-950/80 border border-red-800/40 text-red-400 rounded-lg hover:bg-red-950 transition"
