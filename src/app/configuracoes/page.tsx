@@ -3,9 +3,11 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Settings } from 'lucide-react';
-import { configApi, mensagemDeErro, type ConfigDoBlog, type ModoDeComentarios } from '@/lib/api';
+import { configApi, mensagemDeErro, MENSAGEM_MODO_FORA_DO_PLANO, type ConfigDoBlog, type ModoDeComentarios } from '@/lib/api';
 import { useAcessosDoBlog } from '@/hooks/useAcessosDoBlog';
 import { chaveDaConfig, useConfigDoBlog } from '@/hooks/useConfigDoBlog';
+import EnderecoDoBlog from '@/components/EnderecoDoBlog';
+import SecaoAparencia from '@/components/SecaoAparencia';
 import MenuDoPainel from '@/components/MenuDoPainel';
 import TenantSwitcher from '@/components/TenantSwitcher';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -16,6 +18,11 @@ const MODOS: { valor: ModoDeComentarios; rotulo: string }[] = [
   { valor: 'aprovar', rotulo: 'Só depois da aprovação' },
 ];
 
+const BYTES_POR_MB = 1048576;
+
+// "250,0": megabytes com uma casa e vírgula.
+const emMb = (bytes: number) => (bytes / BYTES_POR_MB).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 function SecaoComentarios({ config, tenantId }: { config: ConfigDoBlog; tenantId: string | null }) {
   const queryClient = useQueryClient();
   // null: a opção marcada é a gravada.
@@ -23,6 +30,7 @@ function SecaoComentarios({ config, tenantId }: { config: ConfigDoBlog; tenantId
   const [salvo, setSalvo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
+  const gratuito = config.gratuito === true;
   const marcado = escolhido ?? config.comentarios_modo;
 
   const salvar = useMutation({
@@ -35,10 +43,14 @@ function SecaoComentarios({ config, tenantId }: { config: ConfigDoBlog; tenantId
       setErro(null);
       setSalvo(true);
     },
-    onError: (err: Error) => {
+    onError: (err: Error & { status?: number }) => {
       setEscolhido(null);
       setSalvo(false);
-      setErro(mensagemDeErro(err, 'Não foi possível salvar as configurações.'));
+      setErro(
+        err.status === 403 && err.message === 'modo_fora_do_plano'
+          ? MENSAGEM_MODO_FORA_DO_PLANO
+          : mensagemDeErro(err, 'Não foi possível salvar as configurações.'),
+      );
     },
   });
 
@@ -53,13 +65,17 @@ function SecaoComentarios({ config, tenantId }: { config: ConfigDoBlog; tenantId
       <h2 className="text-lg font-semibold text-white">Comentários</h2>
       <fieldset className="space-y-2">
         <legend className="sr-only">Modo dos comentários</legend>
-        {MODOS.map(({ valor, rotulo }) => (
+        {MODOS.map(({ valor, rotulo }) => {
+          // Plano gratuito: aprovar antes de publicar fica desligado.
+          const foraDoPlano = gratuito && valor === 'aprovar';
+          return (
           <label key={valor} className="flex items-center gap-3 text-sm text-slate-200 cursor-pointer">
             <input
               type="radio"
               name="comentarios_modo"
               value={valor}
-              checked={marcado === valor}
+              checked={marcado === valor && !foraDoPlano}
+              disabled={foraDoPlano}
               onChange={() => {
                 setEscolhido(valor);
                 setSalvo(false);
@@ -68,7 +84,9 @@ function SecaoComentarios({ config, tenantId }: { config: ConfigDoBlog; tenantId
             />
             {rotulo}
           </label>
-        ))}
+          );
+        })}
+        {gratuito && <p className="text-xs text-slate-400">{MENSAGEM_MODO_FORA_DO_PLANO}</p>}
       </fieldset>
       {erro && (
         <div role="alert" className="flex items-center gap-3 px-4 py-3 rounded-lg border border-red-800/40 bg-red-950/50 text-red-400 text-sm">
@@ -122,7 +140,12 @@ export default function ConfiguracoesPage() {
   } else {
     // key: trocar de empresa recomeça a seção com o modo da nova.
     corpo = (
-      <div className="p-8">
+      <div className="p-8 space-y-6">
+        <EnderecoDoBlog endereco={config.data.endereco} />
+        {config.data.gratuito === true && (
+          <p className="text-sm text-slate-300">Imagens: {emMb(config.data.imagens_usadas_bytes ?? 0)} MB de 500 MB</p>
+        )}
+        {config.data.endereco && <SecaoAparencia key={`aparencia-${activeTenantId}`} config={config.data} tenantId={activeTenantId} />}
         <SecaoComentarios key={activeTenantId} config={config.data} tenantId={activeTenantId} />
       </div>
     );

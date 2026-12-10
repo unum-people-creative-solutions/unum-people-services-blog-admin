@@ -29,13 +29,16 @@ export class ErroDaApi extends Error {
   status: number;
   permissao?: string;
   motivo?: string;
+  // 400 config_invalida: o campo que a API recusou.
+  campo?: string;
 
-  constructor(message: string, status: number, permissao?: string, motivo?: string) {
+  constructor(message: string, status: number, permissao?: string, motivo?: string, campo?: string) {
     super(message);
     this.name = 'ErroDaApi';
     this.status = status;
     this.permissao = permissao;
     this.motivo = motivo;
+    this.campo = campo;
   }
 }
 
@@ -44,6 +47,8 @@ export class ErroDaApi extends Error {
 export const EVENTO_COBRANCA_BLOQUEADA = 'unum:cobranca-bloqueada';
 
 export const MENSAGEM_SEM_PERMISSAO = 'Você não tem permissão para fazer isso nesta empresa.';
+export const MENSAGEM_COTA_DE_IMAGENS = 'Seu blog chegou aos 500 MB de imagens do plano gratuito.';
+export const MENSAGEM_MODO_FORA_DO_PLANO = 'Aprovar antes de publicar faz parte dos planos pagos.';
 
 // 403 com permissão nomeada vira a frase fixa; o resto usa a mensagem do erro.
 export function mensagemDeErro(err: unknown, padrao: string): string {
@@ -83,10 +88,11 @@ async function fetchWithAuth(path: string, options: RequestInit = {}) {
     const errData = await response.json().catch(() => ({}));
     const permissao = typeof errData.permissao === 'string' ? errData.permissao : undefined;
     const motivo = typeof errData.motivo === 'string' ? errData.motivo : undefined;
+    const campo = typeof errData.campo === 'string' ? errData.campo : undefined;
     if (response.status === 403 && motivo === 'cobranca') {
       window.dispatchEvent(new CustomEvent(EVENTO_COBRANCA_BLOQUEADA));
     }
-    throw new ErroDaApi(errData.error || `HTTP error! status: ${response.status}`, response.status, permissao, motivo);
+    throw new ErroDaApi(errData.error || `HTTP error! status: ${response.status}`, response.status, permissao, motivo, campo);
   }
 
   // 204 (apagar comentário) não traz corpo.
@@ -162,10 +168,19 @@ export const blogApi = {
   },
 
   getUploadURL: async (filename: string, contentType: string, size: number): Promise<{ url: string, public_url: string }> => {
-    const data = await fetchWithAuth('/admin/blog/media/upload-url', {
-      method: 'POST',
-      body: JSON.stringify({ filename, content_type: contentType, size }),
-    });
+    let data;
+    try {
+      data = await fetchWithAuth('/admin/blog/media/upload-url', {
+        method: 'POST',
+        body: JSON.stringify({ filename, content_type: contentType, size }),
+      });
+    } catch (err) {
+      // 409 cota_de_imagens: o blog gratuito chegou ao limite de imagens.
+      if (err instanceof ErroDaApi && err.status === 409 && err.message === 'cota_de_imagens') {
+        throw new ErroDaApi(MENSAGEM_COTA_DE_IMAGENS, 409);
+      }
+      throw err;
+    }
     return { url: data.upload_url, public_url: data.public_url };
   },
 };
@@ -222,13 +237,39 @@ export type ModoDeComentarios = 'desligados' | 'publicar' | 'aprovar';
 export interface ConfigDoBlog {
   comentarios_modo: ModoDeComentarios;
   comentarios_novos: number;
+  // Blog gratuito: endereço em unumblog.app ("" no blog dentro do site).
+  endereco?: string;
+  gratuito?: boolean;
+  imagens_usadas_bytes?: number;
+  // Aparência do blog gratuito (cabeçalho).
+  titulo?: string;
+  descricao?: string;
+  logo_url?: string;
+  contato?: ContatoDoBlog | null;
 }
+
+export type ContatoDoBlog = { tipo: 'whatsapp' | 'link'; valor: string };
+
+export interface AparenciaDoBlog {
+  titulo: string;
+  descricao: string;
+  logo_url: string;
+  contato: ContatoDoBlog | null;
+}
+
+// POST /admin/blog/presenca: registra que o dono entrou no painel (blog gratuito).
+export const presencaApi = {
+  registrar: (): Promise<void> => fetchWithAuth('/admin/blog/presenca', { method: 'POST' }),
+};
 
 export const configApi = {
   get: (): Promise<ConfigDoBlog> => fetchWithAuth('/admin/blog/config'),
 
   put: (comentarios_modo: ModoDeComentarios): Promise<ConfigDoBlog> =>
     fetchWithAuth('/admin/blog/config', { method: 'PUT', body: JSON.stringify({ comentarios_modo }) }),
+
+  putAparencia: (aparencia: AparenciaDoBlog): Promise<ConfigDoBlog> =>
+    fetchWithAuth('/admin/blog/config', { method: 'PUT', body: JSON.stringify(aparencia) }),
 };
 
 // /admin/blog/comentarios: a fila de moderação do blog.

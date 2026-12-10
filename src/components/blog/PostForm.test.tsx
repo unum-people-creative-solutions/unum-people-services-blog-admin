@@ -245,6 +245,29 @@ describe('PostForm', () => {
       expect(isSessionImageUrl(PUBLIC_URL)).toBe(true)
       expect(screen.getByRole('img', { name: 'Capa do post' })).toHaveAttribute('src', 'blob:capa')
     })
+
+    it('sair do editor com o envio da capa em andamento não deixa vigia nem arquivo local', async () => {
+      const criarBlob = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:capa')
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+      fetchMock.mockImplementation((_url: string, init?: RequestInit) => {
+        if (init?.method === 'HEAD') return Promise.resolve(new Response(null, { status: 404 }))
+        return Promise.resolve(presignResponse(200, { upload_url: UPLOAD_URL, public_url: PUBLIC_URL }))
+      })
+      const xhrs = installXHR()
+
+      const { unmount } = render(<PostForm onSubmit={mockOnSubmit} isLoading={false} podeEnviarImagem />)
+      await chooseCover()
+      await waitFor(() => expect(xhrs).toHaveLength(1))
+
+      unmount()
+      await act(async () => {
+        xhrs[0]!.status = 200
+        xhrs[0]!.onload?.()
+        await new Promise((r) => setTimeout(r, 1500))
+      })
+      expect(fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'HEAD')).toHaveLength(0)
+      expect(criarBlob).not.toHaveBeenCalled()
+    })
   })
 
   describe('espera da capa ao publicar', () => {
