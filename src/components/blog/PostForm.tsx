@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { blogApi, Post, type RascunhoDaIa } from '@/lib/api';
+import { blogApi, Post, type ModoDeComentarios, type RascunhoDaIa } from '@/lib/api';
 import type { IaDoBlog } from '@/hooks/useIaDoBlog';
 import { LINK_DOS_PLANOS, MSG_IA_PLANO, MSG_SELECIONE, trechoValido } from '@/lib/ia';
 import { EscreverComIaDialog } from './EscreverComIaDialog';
@@ -80,13 +80,18 @@ interface PostFormProps {
   podePublicar?: boolean;
   // Situação da IA para quem está no editor: 'plano' mostra o botão desligado; null/ausente, nada.
   ia?: IaDoBlog;
+  // Modo dos comentários do blog: só 'publicar' e 'aprovar' mostram a opção do post. Ausente (config
+  // ainda não lida ou ilegível) ou 'desligados': a opção some e o post mantém o valor que tinha.
+  comentariosModo?: ModoDeComentarios | null;
 }
 
-export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarImagem = false, podePublicar = false, ia = null }: PostFormProps) {
+export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarImagem = false, podePublicar = false, ia = null, comentariosModo = null }: PostFormProps) {
   const [activeTab, setActiveTab] = useState<'editor' | 'preview'>('editor');
   const [tags, setTags] = useState<string[]>(initialData?.tags || []);
   const [tagInput, setTagInput] = useState('');
   const [iaAberta, setIaAberta] = useState(false);
+  const [comentariosLigados, setComentariosLigados] = useState(initialData?.comments_enabled ?? true);
+  const mostrarComentarios = comentariosModo === 'publicar' || comentariosModo === 'aprovar';
   // Trecho selecionado no texto (posições e conteúdo) e o pedido de reescrita em andamento.
   const [selecao, setSelecao] = useState<SelecaoDoTexto | null>(null);
   const [reescrevendo, setReescrevendo] = useState<SelecaoDoTexto | null>(null);
@@ -299,6 +304,12 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
       tags,
       ...(mediaType === 'IMAGE' ? { video_url: '' } : { cover_image_url: '' }),
       ...(status ? { status } : {}),
+      // Sem a opção na tela, o post leva o valor que já tinha (post novo: a API decide).
+      ...(mostrarComentarios
+        ? { comments_enabled: comentariosLigados }
+        : initialData?.comments_enabled !== undefined
+          ? { comments_enabled: initialData.comments_enabled }
+          : {}),
     };
     const cover = payload.cover_image_url;
     if (payload.status === 'PUBLISHED' && isSessionImageUrl(cover)) {
@@ -670,6 +681,18 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
               </div>
             </div>
           </div>
+
+          {mostrarComentarios && (
+            <label className="flex items-center gap-2.5 text-sm text-slate-300">
+              <input
+                type="checkbox"
+                checked={comentariosLigados}
+                onChange={(e) => setComentariosLigados(e.target.checked)}
+                className="w-4 h-4 accent-emerald-500"
+              />
+              Permitir comentários neste post
+            </label>
+          )}
 
           {/* Botões de Ação */}
           <div className="flex items-center gap-3">

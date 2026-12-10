@@ -89,6 +89,9 @@ async function fetchWithAuth(path: string, options: RequestInit = {}) {
     throw new ErroDaApi(errData.error || `HTTP error! status: ${response.status}`, response.status, permissao, motivo);
   }
 
+  // 204 (apagar comentário) não traz corpo.
+  if (response.status === 204) return undefined;
+
   return response.json();
 }
 
@@ -102,6 +105,7 @@ export interface Post {
   video_url?: string;
   tags?: string[];
   status: 'DRAFT' | 'PUBLISHED';
+  comments_enabled?: boolean;
   author_id: string;
   published_at?: string;
   created_at: string;
@@ -209,6 +213,73 @@ export interface TermsStatusResponse {
 
 export const termsApi = {
   getStatus: (): Promise<TermsStatusResponse> => fetchWithAuth('/me/terms/status'),
+};
+
+// GET/PUT /admin/blog/config: modo dos comentários do blog e quantos comentários
+// novos esperam o moderador.
+export type ModoDeComentarios = 'desligados' | 'publicar' | 'aprovar';
+
+export interface ConfigDoBlog {
+  comentarios_modo: ModoDeComentarios;
+  comentarios_novos: number;
+}
+
+export const configApi = {
+  get: (): Promise<ConfigDoBlog> => fetchWithAuth('/admin/blog/config'),
+
+  put: (comentarios_modo: ModoDeComentarios): Promise<ConfigDoBlog> =>
+    fetchWithAuth('/admin/blog/config', { method: 'PUT', body: JSON.stringify({ comentarios_modo }) }),
+};
+
+// /admin/blog/comentarios: a fila de moderação do blog.
+export type SituacaoDaLista = 'esperando' | 'publicados' | 'recusados';
+
+export interface RespostaDoComentario {
+  texto: string;
+  criado_em: string;
+}
+
+export interface Comentario {
+  id: string;
+  nome: string;
+  email: string;
+  texto: string;
+  criado_em: string;
+  situacao: string;
+  post: { id: string; title: string };
+  resposta: RespostaDoComentario | null;
+}
+
+export interface PaginaDeComentarios {
+  itens: Comentario[];
+  cursor: string | null;
+}
+
+const caminhoDoComentario = (id: string) => `/admin/blog/comentarios/${encodeURIComponent(id)}`;
+
+export const comentariosApi = {
+  listar: (situacao: SituacaoDaLista, cursor?: string | null): Promise<PaginaDeComentarios> => {
+    let query = `?situacao=${situacao}`;
+    if (cursor) query += `&cursor=${encodeURIComponent(cursor)}`;
+    return fetchWithAuth(`/admin/blog/comentarios${query}`);
+  },
+
+  vistos: (): Promise<{ comentarios_novos: number }> =>
+    fetchWithAuth('/admin/blog/comentarios/vistos', { method: 'POST' }),
+
+  aprovar: (id: string): Promise<Comentario> =>
+    fetchWithAuth(`${caminhoDoComentario(id)}/aprovar`, { method: 'POST' }),
+
+  recusar: (id: string): Promise<Comentario> =>
+    fetchWithAuth(`${caminhoDoComentario(id)}/recusar`, { method: 'POST' }),
+
+  apagar: (id: string): Promise<void> => fetchWithAuth(caminhoDoComentario(id), { method: 'DELETE' }),
+
+  responder: (id: string, texto: string): Promise<Comentario> =>
+    fetchWithAuth(`${caminhoDoComentario(id)}/resposta`, { method: 'PUT', body: JSON.stringify({ texto }) }),
+
+  apagarResposta: (id: string): Promise<Comentario> =>
+    fetchWithAuth(`${caminhoDoComentario(id)}/resposta`, { method: 'DELETE' }),
 };
 
 export const acessosApi = {

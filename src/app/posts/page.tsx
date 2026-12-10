@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import {
   Plus,
   Search,
@@ -16,16 +15,14 @@ import {
   CheckCircle,
   Clock,
   AlertTriangle,
-  LogOut,
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { blogApi, mensagemDeErro, Post } from '@/lib/api';
 import { useAcessosDoBlog } from '@/hooks/useAcessosDoBlog';
 import { isSessionImageUrl, waitForSessionImages } from '@/lib/sessionImageUrls';
 import TenantSwitcher from '@/components/TenantSwitcher';
-import QuemEstaLogado from '@/components/QuemEstaLogado';
+import MenuDoPainel from '@/components/MenuDoPainel';
 import { useAuthStore } from '@/store/useAuthStore';
-import { logoutFromHostedUI } from '@/lib/pkce';
 
 export default function PostsPage() {
   const queryClient = useQueryClient();
@@ -125,57 +122,23 @@ export default function PostsPage() {
     });
   };
 
-  const newPostAction = (
-    <Link
-      href="/posts/new"
-      className="flex items-center gap-2 px-4 py-2 bg-accent-600 hover:bg-accent-500 active:bg-accent-600 rounded-lg transition text-sm font-semibold text-white shadow-md shadow-accent-950/30"
-    >
-      <Plus className="w-4 h-4" aria-hidden="true" />
-      Novo Post
-    </Link>
-  );
-
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-8 relative">
       <div className="absolute top-0 right-0 w-96 h-96 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.06),transparent_60%)] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto space-y-6">
 
+        <MenuDoPainel />
+
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex flex-col md:flex-row md:items-center gap-4">
-            <Image
-              src="/logo.png"
-              alt="Unum People"
-              width={120}
-              height={32}
-              className="object-contain"
-            />
-            <div className="space-y-0.5">
-              <h1 className="text-2xl font-extrabold tracking-tight text-white flex items-center gap-2.5">
-                <FileText className="w-6 h-6 text-accent-400" aria-hidden="true" />
-                Gestão de Blog
-              </h1>
-              <p className="text-slate-400 text-sm">
-                Crie, gerencie e publique posts para os seus clientes de forma simplificada.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            {pode('blog.post.criar') && newPostAction}
-            <QuemEstaLogado />
-            <button
-              onClick={() => {
-                useAuthStore.getState().logout();
-                logoutFromHostedUI();
-              }}
-              aria-label="Sair"
-              title="Sair do sistema"
-              className="p-2 rounded-lg border border-slate-800 bg-slate-950/40 hover:bg-slate-900 text-slate-400 hover:text-red-400 hover:border-slate-700/80 transition"
-            >
-              <LogOut className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
+        <div className="space-y-0.5">
+          <h1 className="text-2xl font-extrabold tracking-tight text-white flex items-center gap-2.5">
+            <FileText className="w-6 h-6 text-accent-400" aria-hidden="true" />
+            Gestão de Blog
+          </h1>
+          <p className="text-slate-400 text-sm">
+            Crie, gerencie e publique posts para os seus clientes de forma simplificada.
+          </p>
         </div>
 
         {/* Tenant Tab Bar + Painel de Conteúdo */}

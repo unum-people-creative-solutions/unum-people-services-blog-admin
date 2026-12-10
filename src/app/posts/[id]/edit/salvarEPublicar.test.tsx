@@ -17,6 +17,7 @@ const push = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push }),
   useParams: () => ({ id: 'post-1' }),
+  usePathname: () => '/posts/post-1/edit',
 }))
 
 vi.mock('@/lib/api', async () => {
