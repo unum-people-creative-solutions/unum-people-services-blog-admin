@@ -136,6 +136,21 @@ describe('Janela Publicar nas redes', () => {
     expect(redesApi.publicar).not.toHaveBeenCalled()
   })
 
+  it('legenda de 2.000 caracteres com emoji e quebra de linha no fim é enviada sem aviso', async () => {
+    const user = userEvent.setup()
+    await aberta()
+    await user.click(screen.getByRole('checkbox', { name: 'Facebook' }))
+    const legenda = 'a'.repeat(1990) + '😀'.repeat(10) + '\n'
+    await user.clear(legendaDo('Facebook'))
+    await user.click(legendaDo('Facebook'))
+    await user.paste(legenda)
+    await user.click(screen.getByRole('button', { name: 'Publicar nas redes' }))
+
+    await waitFor(() => expect(redesApi.publicar).toHaveBeenCalledTimes(1))
+    expect(chamada()[1].facebook).toEqual({ legenda })
+    expect(screen.queryByText(AVISO_DA_LEGENDA)).not.toBeInTheDocument()
+  })
+
   it('legenda inválida de rede desmarcada não bloqueia o envio', async () => {
     const user = userEvent.setup()
     await aberta()

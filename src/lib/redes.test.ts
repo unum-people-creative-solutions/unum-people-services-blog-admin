@@ -33,4 +33,35 @@ describe('legendaValida', () => {
   it('legenda de 2.001 caracteres é recusada', () => {
     expect(legendaValida('a'.repeat(2001))).toBe(false)
   })
+
+  // A API conta caracteres (runas) depois de tirar os espaços das pontas: um emoji é 1 caractere.
+  it('legenda de 2.000 caracteres com emoji é aceita', () => {
+    expect(legendaValida('a'.repeat(1990) + '😀'.repeat(10))).toBe(true)
+    expect(legendaValida('😀'.repeat(1500))).toBe(true)
+    expect(legendaValida('😀'.repeat(2000))).toBe(true)
+  })
+
+  it('legenda de 2.001 caracteres com emoji é recusada', () => {
+    expect(legendaValida('a'.repeat(1991) + '😀'.repeat(10))).toBe(false)
+    expect(legendaValida('😀'.repeat(2001))).toBe(false)
+  })
+
+  it('espaço e quebra de linha nas pontas não contam: 2.000 caracteres mais eles é aceita', () => {
+    expect(legendaValida('a'.repeat(2000) + '\n')).toBe(true)
+    expect(legendaValida('  \n' + 'a'.repeat(2000) + ' \r\n\t')).toBe(true)
+  })
+
+  it('espaço e quebra de linha nas pontas não escondem 2.001 caracteres', () => {
+    expect(legendaValida('a'.repeat(2001) + '\n')).toBe(false)
+    expect(legendaValida('\n ' + 'a'.repeat(2001))).toBe(false)
+  })
+
+  it('legenda só de espaços e quebras de linha é recusada', () => {
+    expect(legendaValida('   \n\t ')).toBe(false)
+  })
+
+  it('espaço no meio conta como caractere', () => {
+    expect(legendaValida('a' + ' '.repeat(1999) + 'b')).toBe(false)
+    expect(legendaValida('a' + ' '.repeat(1998) + 'b')).toBe(true)
+  })
 })

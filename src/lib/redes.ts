@@ -44,8 +44,12 @@ export const LEGENDA_MAXIMA = 2000;
 export const AVISO_DA_LEGENDA = 'Escreva uma legenda de até 2.000 caracteres.';
 export const AVISO_DA_CAPA = 'O Instagram precisa de uma imagem de capa. Envie a capa de novo.';
 
-// A legenda de uma rede marcada: de 1 a 2.000 caracteres.
-export const legendaValida = (legenda: string): boolean => legenda.trim().length > 0 && legenda.length <= LEGENDA_MAXIMA;
+// A legenda de uma rede marcada: de 1 a 2.000 caracteres, contados como a API conta: pelos
+// caracteres (um emoji é 1, não 2 como em `.length`) e sem os espaços e quebras de linha das pontas.
+export function legendaValida(legenda: string): boolean {
+  const quantidade = Array.from(legenda.trim()).length;
+  return quantidade >= 1 && quantidade <= LEGENDA_MAXIMA;
+}
 
 // Há onde publicar: a seção está disponível e a conexão existe e não caiu.
 export function haRedeParaPublicar(situacao: SituacaoDasRedes | undefined): boolean {
