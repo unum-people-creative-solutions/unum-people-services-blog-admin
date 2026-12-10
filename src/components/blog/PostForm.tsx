@@ -23,14 +23,16 @@ import {
   FileImage,
   AlertCircle,
   HelpCircle,
-  Sparkles
+  Sparkles,
+  WandSparkles
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { blogApi, Post, type RascunhoDaIa } from '@/lib/api';
 import type { IaDoBlog } from '@/hooks/useIaDoBlog';
-import { LINK_DOS_PLANOS, MSG_IA_PLANO } from '@/lib/ia';
+import { LINK_DOS_PLANOS, MSG_IA_PLANO, MSG_SELECIONE, trechoValido } from '@/lib/ia';
 import { EscreverComIaDialog } from './EscreverComIaDialog';
+import { ReescreverComIaDialog } from './ReescreverComIaDialog';
 import { isSessionImageUrl, registerSessionImageUrl, waitForSessionImages, watchUntilReady } from '@/lib/sessionImageUrls';
 import { CapaEmPreparacao } from './CapaEmPreparacao';
 import { youtubeVideoId } from '@/lib/youtube';
@@ -64,6 +66,12 @@ const postSchema = zod.object({
 
 type PostFormData = zod.infer<typeof postSchema>;
 
+interface SelecaoDoTexto {
+  inicio: number;
+  fim: number;
+  trecho: string;
+}
+
 interface PostFormProps {
   initialData?: Post;
   onSubmit: (data: Partial<Post>) => void;
@@ -79,6 +87,9 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
   const [tags, setTags] = useState<string[]>(initialData?.tags || []);
   const [tagInput, setTagInput] = useState('');
   const [iaAberta, setIaAberta] = useState(false);
+  // Trecho selecionado no texto (posições e conteúdo) e o pedido de reescrita em andamento.
+  const [selecao, setSelecao] = useState<SelecaoDoTexto | null>(null);
+  const [reescrevendo, setReescrevendo] = useState<SelecaoDoTexto | null>(null);
   const [mediaType, setMediaType] = useState<'IMAGE' | 'YOUTUBE'>(initialData?.video_url ? 'YOUTUBE' : 'IMAGE');
   
   // States de upload de imagem
@@ -247,6 +258,29 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
   };
 
   const fecharIa = useCallback(() => setIaAberta(false), []);
+  // Outra aba desmonta o textarea e leva a seleção junto.
+  useEffect(() => {
+    setSelecao(null);
+  }, [activeTab]);
+
+  const fecharReescrita = useCallback(() => setReescrevendo(null), []);
+
+  // "Reescrever com IA": lê o trecho que o autor selecionou no texto.
+  const lerSelecao = () => {
+    const textarea = document.getElementById('content-textarea') as HTMLTextAreaElement | null;
+    if (!textarea) return setSelecao(null);
+    const { selectionStart: inicio, selectionEnd: fim, value } = textarea;
+    setSelecao(fim > inicio ? { inicio, fim, trecho: value.slice(inicio, fim) } : null);
+  };
+
+  // A proposta só entra no lugar do trecho se ele ainda está onde estava quando o autor pediu.
+  const trocarTrecho = (alvo: SelecaoDoTexto, proposta: string): boolean => {
+    const atual = getValues('content_md') ?? '';
+    if (atual.slice(alvo.inicio, alvo.fim) !== alvo.trecho) return false;
+    setValue('content_md', atual.slice(0, alvo.inicio) + proposta + atual.slice(alvo.fim), { shouldDirty: true, shouldValidate: true });
+    setSelecao(null);
+    return true;
+  };
 
   const submitPost = (data: PostFormData, status?: 'PUBLISHED') => {
     // A mídia destacada é a foto OU o vídeo (blog-video D1): o envio tira a que
@@ -353,7 +387,7 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
           {/* Editor Markdown / Preview split pane */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/20 overflow-hidden backdrop-blur-md flex flex-col min-h-[450px]">
             {/* Header Editor Tabs */}
-            <div className="flex items-center justify-between border-b border-slate-800 bg-slate-950/60 px-4 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/60 px-4 py-2.5">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -386,6 +420,20 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
                   <button type="button" onClick={() => insertMarkdown('## ', '')} title="Título 2" className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition"><Heading2 className="w-3.5 h-3.5" /></button>
                   <button type="button" onClick={() => insertMarkdown('[texto](', ')')} title="Inserir Link" className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition"><Link2 className="w-3.5 h-3.5" /></button>
                   <button type="button" onClick={() => insertMarkdown('`', '`')} title="Código em bloco" className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition"><Code className="w-3.5 h-3.5" /></button>
+                  {ia === 'disponivel' && (
+                    <>
+                      {!(selecao && trechoValido(selecao.trecho)) && <span className="ml-2 text-xs text-slate-500">{MSG_SELECIONE}</span>}
+                      <button
+                        type="button"
+                        disabled={!(selecao && trechoValido(selecao.trecho))}
+                        onClick={() => setReescrevendo(selecao)}
+                        className="ml-1 flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50 disabled:hover:bg-transparent rounded transition"
+                      >
+                        <WandSparkles className="w-3.5 h-3.5 text-accent-400" aria-hidden="true" />
+                        Reescrever com IA
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -396,7 +444,10 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
                 <textarea
                   id="content-textarea"
                   placeholder="Digite o conteúdo em Markdown aqui..."
-                  {...register('content_md')}
+                  {...register('content_md', { onChange: lerSelecao })}
+                  onSelect={lerSelecao}
+                  onKeyUp={lerSelecao}
+                  onMouseUp={lerSelecao}
                   className="flex-1 w-full p-4 bg-transparent text-slate-100 placeholder-slate-600 outline-none resize-none font-mono text-sm leading-relaxed min-h-[400px]"
                 />
               ) : (
@@ -641,6 +692,13 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
 
         </div>
       </div>
+      {reescrevendo && ia === 'disponivel' && (
+        <ReescreverComIaDialog
+          trecho={reescrevendo.trecho}
+          onUsar={(proposta) => trocarTrecho(reescrevendo, proposta)}
+          onFechar={fecharReescrita}
+        />
+      )}
       {iaAberta && ia === 'disponivel' && (
         <EscreverComIaDialog
           formularioTemConteudo={formularioTemConteudo}

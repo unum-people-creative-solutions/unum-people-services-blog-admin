@@ -1,4 +1,4 @@
-import { ErroDaApi, type RascunhoDaIa } from '@/lib/api';
+import { ErroDaApi, type PedidoDeTrecho, type RascunhoDaIa, type TrechoDaIa } from '@/lib/api';
 
 // Regras da IA do editor (blog-ia-no-post): limites dos campos da janela e a
 // mensagem de cada falha. Funções puras, sem tela.
@@ -6,6 +6,9 @@ import { ErroDaApi, type RascunhoDaIa } from '@/lib/api';
 export const TEMA_MIN = 10;
 export const TEMA_MAX = 300;
 export const PALAVRAS_CHAVE_MAX = 5;
+export const TRECHO_MIN = 20;
+export const TRECHO_MAX = 4000;
+export const INSTRUCAO_MAX = 200;
 export const TEMPO_MAXIMO_DA_IA_MS = 30_000;
 
 export const MSG_TEMA = 'Descreva o tema com 10 a 300 caracteres.';
@@ -14,6 +17,8 @@ export const MSG_IA_FALHOU = 'A IA não conseguiu escrever agora. Tente de novo.
 export const MSG_IA_FORA_DO_ESCOPO = 'A IA não escreve sobre esse tema. Tente outro.';
 export const MSG_IA_TETO = 'O limite de IA do seu plano por hoje acabou. Ele volta amanhã.';
 export const MSG_IA_PLANO = 'Escrever com IA faz parte dos planos pagos.';
+export const MSG_SELECIONE = 'Selecione de 20 a 4.000 caracteres.';
+export const MSG_TEXTO_MUDOU = 'O texto mudou. Selecione o trecho de novo.';
 export const LINK_DOS_PLANOS = 'https://unumpeople.app/blog#plano';
 
 export function temaValido(tema: string): boolean {
@@ -54,4 +59,22 @@ export function ehRascunhoDaIa(r: unknown): r is RascunhoDaIa {
     typeof x.seo?.meta_title === 'string' &&
     typeof x.seo?.meta_description === 'string'
   );
+}
+
+// Os quatro pedidos prontos da reescrita; o quinto, `livre`, vem do campo "Outro pedido".
+export const PEDIDOS_PRONTOS: { pedido: Exclude<PedidoDeTrecho, 'livre'>; rotulo: string }[] = [
+  { pedido: 'melhorar', rotulo: 'Melhorar a escrita' },
+  { pedido: 'encurtar', rotulo: 'Encurtar' },
+  { pedido: 'expandir', rotulo: 'Expandir' },
+  { pedido: 'simplificar', rotulo: 'Deixar mais simples' },
+];
+
+// Caracteres são pontos de código: um emoji conta 1, como na API.
+export function trechoValido(trecho: string): boolean {
+  const tamanho = Array.from(trecho).length;
+  return tamanho >= TRECHO_MIN && tamanho <= TRECHO_MAX;
+}
+
+export function ehTrechoDaIa(r: unknown): r is TrechoDaIa {
+  return typeof (r as Partial<TrechoDaIa> | null)?.texto === 'string';
 }
