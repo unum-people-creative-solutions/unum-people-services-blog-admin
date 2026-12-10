@@ -29,13 +29,16 @@ export class ErroDaApi extends Error {
   status: number;
   permissao?: string;
   motivo?: string;
+  // 400 config_invalida: o campo que a API recusou.
+  campo?: string;
 
-  constructor(message: string, status: number, permissao?: string, motivo?: string) {
+  constructor(message: string, status: number, permissao?: string, motivo?: string, campo?: string) {
     super(message);
     this.name = 'ErroDaApi';
     this.status = status;
     this.permissao = permissao;
     this.motivo = motivo;
+    this.campo = campo;
   }
 }
 
@@ -83,10 +86,11 @@ async function fetchWithAuth(path: string, options: RequestInit = {}) {
     const errData = await response.json().catch(() => ({}));
     const permissao = typeof errData.permissao === 'string' ? errData.permissao : undefined;
     const motivo = typeof errData.motivo === 'string' ? errData.motivo : undefined;
+    const campo = typeof errData.campo === 'string' ? errData.campo : undefined;
     if (response.status === 403 && motivo === 'cobranca') {
       window.dispatchEvent(new CustomEvent(EVENTO_COBRANCA_BLOQUEADA));
     }
-    throw new ErroDaApi(errData.error || `HTTP error! status: ${response.status}`, response.status, permissao, motivo);
+    throw new ErroDaApi(errData.error || `HTTP error! status: ${response.status}`, response.status, permissao, motivo, campo);
   }
 
   // 204 (apagar comentário) não traz corpo.
@@ -226,6 +230,20 @@ export interface ConfigDoBlog {
   endereco?: string;
   gratuito?: boolean;
   imagens_usadas_bytes?: number;
+  // Aparência do blog gratuito (cabeçalho).
+  titulo?: string;
+  descricao?: string;
+  logo_url?: string;
+  contato?: ContatoDoBlog | null;
+}
+
+export type ContatoDoBlog = { tipo: 'whatsapp' | 'link'; valor: string };
+
+export interface AparenciaDoBlog {
+  titulo: string;
+  descricao: string;
+  logo_url: string;
+  contato: ContatoDoBlog | null;
 }
 
 // POST /admin/blog/presenca: registra que o dono entrou no painel (blog gratuito).
@@ -238,6 +256,9 @@ export const configApi = {
 
   put: (comentarios_modo: ModoDeComentarios): Promise<ConfigDoBlog> =>
     fetchWithAuth('/admin/blog/config', { method: 'PUT', body: JSON.stringify({ comentarios_modo }) }),
+
+  putAparencia: (aparencia: AparenciaDoBlog): Promise<ConfigDoBlog> =>
+    fetchWithAuth('/admin/blog/config', { method: 'PUT', body: JSON.stringify(aparencia) }),
 };
 
 // /admin/blog/comentarios: a fila de moderação do blog.
