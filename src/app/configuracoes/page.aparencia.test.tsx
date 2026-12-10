@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import '@testing-library/jest-dom'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -19,6 +19,8 @@ vi.mock('@/components/TenantSwitcher', () => ({ default: () => <div>Empresa</div
 const ENDERECO = 'meu-blog.unumblog.app'
 const URL_DO_ENVIO = 'https://s3.example/up/logo.png'
 const URL_PUBLICA = 'https://cdn.example/logo-novo.png'
+const URL_PUBLICA_2 = 'https://cdn.example/logo-outro.png'
+const BLOB = 'blob:logo-local'
 
 const acessos: MeusAcessos = {
   tenant_id: 'tenant-1',
@@ -51,7 +53,12 @@ const json = (status: number, corpo: unknown) =>
 
 let configPorEmpresa: Record<string, ConfigDaApi>
 let respostaDoPut: (corpo: Corpo, empresa: string) => Response | Promise<Response>
+// A `public_url` que o envio devolve e os HEAD que a tela fez nela, cada um esperando a resposta do teste.
+let publicaDaVez: string
+let cabecas: { url: string; responder: (status: number) => void }[]
 const fetchMock = vi.fn()
+let criarBlob: MockInstance
+let liberarBlob: MockInstance
 
 function caminho(url: unknown) {
   return String(url).replace(/^https?:\/\/localhost:3000/, '')
@@ -88,6 +95,14 @@ const botaoDeContato = () => screen.getByRole('group', { name: 'Botão de contat
 const logo = () => screen.getByRole('group', { name: 'Logo' })
 const salvar = () => userEvent.click(screen.getByRole('button', { name: 'Salvar aparência' }))
 const digitar = (campo: HTMLElement, valor: string) => fireEvent.change(campo, { target: { value: valor } })
+const escolherLogo = (nome = 'logo.png') =>
+  userEvent.upload(screen.getByLabelText('Escolher logo'), new File(['abc'], nome, { type: 'image/png' }))
+const previaDoLogo = () => within(logo()).getByRole('img', { name: 'Prévia do logo' })
+const responderCabeca = (url: string, status: number) =>
+  act(async () => {
+    cabecas.filter((c) => c.url === url).forEach((c) => c.responder(status))
+    await Promise.resolve()
+  })
 const escolherContato = (nome: string) => userEvent.click(within(botaoDeContato()).getByRole('radio', { name: nome }))
 
 describe('Seção Aparência', () => {
@@ -103,14 +118,25 @@ describe('Seção Aparência', () => {
       if (alvo === '/admin/blog/config' && init.method === 'PUT') {
         return respostaDoPut(JSON.parse(init.body as string), empresa)
       }
-      if (alvo === '/admin/blog/media/upload-url') return json(200, { upload_url: URL_DO_ENVIO, public_url: URL_PUBLICA })
+      if (alvo === '/admin/blog/media/upload-url') return json(200, { upload_url: URL_DO_ENVIO, public_url: publicaDaVez })
       if (alvo === URL_DO_ENVIO) return new Response(null, { status: 200 })
+      if (init.method === 'HEAD') {
+        return new Promise<Response>((resolve) => {
+          cabecas.push({ url: alvo, responder: (status) => resolve(new Response(null, { status })) })
+        })
+      }
       return json(404, { error: 'nao_encontrado' })
     })
+    publicaDaVez = URL_PUBLICA
+    cabecas = []
+    criarBlob = vi.spyOn(URL, 'createObjectURL').mockReturnValue(BLOB)
+    liberarBlob = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
     vi.stubGlobal('fetch', fetchMock)
     useAuthStore.setState({ token: null, activeTenantId: 'tenant-1', activeTenantName: 'Loja', isAuthenticated: true, isAdmin: false })
   })
   afterEach(() => {
+    criarBlob.mockRestore()
+    liberarBlob.mockRestore()
     vi.unstubAllGlobals()
   })
 
@@ -253,8 +279,10 @@ describe('Seção Aparência', () => {
     const arquivo = new File(['abc'], 'logo.png', { type: 'image/png' })
     await userEvent.upload(screen.getByLabelText('Escolher logo'), arquivo)
 
+    // A public_url ainda não existe quando o envio termina: a prévia é o próprio arquivo.
     const previa = await within(logo()).findByRole('img', { name: 'Prévia do logo' })
-    expect(previa).toHaveAttribute('src', URL_PUBLICA)
+    expect(previa).toHaveAttribute('src', BLOB)
+    expect(criarBlob).toHaveBeenCalledWith(arquivo)
 
     const [pedido] = chamadasA('/admin/blog/media/upload-url', 'POST')
     expect(JSON.parse(pedido[1].body as string)).toEqual({ filename: 'logo.png', content_type: 'image/png', size: arquivo.size })
@@ -274,6 +302,87 @@ describe('Seção Aparência', () => {
     await salvar()
     await waitFor(() => expect(putsDaConfig()).toHaveLength(1))
     expect(putsDaConfig()[0].logo_url).toBe('')
+  })
+
+  it('a prévia fica no arquivo até o HEAD da public_url dar 200 e então passa a ser a public_url', async () => {
+    await abrirAparencia(configBase({ logo_url: '' }))
+    await escolherLogo()
+    await waitFor(() => expect(previaDoLogo()).toHaveAttribute('src', BLOB))
+    await waitFor(() => expect(cabecas.map((c) => c.url)).toEqual([URL_PUBLICA]))
+    expect(liberarBlob).not.toHaveBeenCalled()
+
+    // 404: a imagem ainda não existe, a prévia segue no arquivo.
+    await responderCabeca(URL_PUBLICA, 404)
+    expect(previaDoLogo()).toHaveAttribute('src', BLOB)
+    expect(liberarBlob).not.toHaveBeenCalled()
+
+    // A vigia consulta de novo a cada segundo; 200: a imagem existe.
+    await waitFor(() => expect(cabecas).toHaveLength(2), { timeout: 3000 })
+    await responderCabeca(URL_PUBLICA, 200)
+    await waitFor(() => expect(previaDoLogo()).toHaveAttribute('src', URL_PUBLICA))
+    expect(liberarBlob).toHaveBeenCalledWith(BLOB)
+
+    await salvar()
+    await waitFor(() => expect(putsDaConfig()).toHaveLength(1))
+    expect(putsDaConfig()[0].logo_url).toBe(URL_PUBLICA)
+  })
+
+  it('logo salvo cuja imagem ainda não existe mostra o aviso de preparo, não a imagem quebrada', async () => {
+    await abrirAparencia()
+    fireEvent.error(previaDoLogo())
+    expect(within(logo()).getByRole('img', { name: 'A imagem está sendo preparada.' })).toBeInTheDocument()
+    expect(within(logo()).queryByRole('img', { name: 'Prévia do logo' })).not.toBeInTheDocument()
+    expect(within(logo()).getByRole('button', { name: 'Remover logo' })).toBeInTheDocument()
+  })
+
+  it('escolher outro logo antes do primeiro ficar pronto troca a prévia e libera a anterior', async () => {
+    criarBlob.mockReturnValueOnce('blob:a').mockReturnValueOnce('blob:b')
+    await abrirAparencia(configBase({ logo_url: '' }))
+    await escolherLogo('a.png')
+    await waitFor(() => expect(previaDoLogo()).toHaveAttribute('src', 'blob:a'))
+    publicaDaVez = URL_PUBLICA_2
+    await escolherLogo('b.png')
+    await waitFor(() => expect(previaDoLogo()).toHaveAttribute('src', 'blob:b'))
+    expect(liberarBlob).toHaveBeenCalledWith('blob:a')
+
+    // O HEAD do primeiro envio dá 200 tarde: a prévia do segundo fica onde está.
+    await responderCabeca(URL_PUBLICA, 200)
+    expect(previaDoLogo()).toHaveAttribute('src', 'blob:b')
+    expect(liberarBlob).not.toHaveBeenCalledWith('blob:b')
+
+    await responderCabeca(URL_PUBLICA_2, 200)
+    await waitFor(() => expect(previaDoLogo()).toHaveAttribute('src', URL_PUBLICA_2))
+    expect(liberarBlob).toHaveBeenCalledWith('blob:b')
+
+    await salvar()
+    await waitFor(() => expect(putsDaConfig()).toHaveLength(1))
+    expect(putsDaConfig()[0].logo_url).toBe(URL_PUBLICA_2)
+  })
+
+  it('Remover logo logo depois de escolher libera o arquivo local e a prévia não volta', async () => {
+    await abrirAparencia(configBase({ logo_url: '' }))
+    await escolherLogo()
+    await waitFor(() => expect(previaDoLogo()).toHaveAttribute('src', BLOB))
+
+    await userEvent.click(within(logo()).getByRole('button', { name: 'Remover logo' }))
+    expect(liberarBlob).toHaveBeenCalledWith(BLOB)
+    expect(within(logo()).queryByRole('img')).not.toBeInTheDocument()
+
+    await responderCabeca(URL_PUBLICA, 200)
+    expect(within(logo()).queryByRole('img')).not.toBeInTheDocument()
+    await salvar()
+    await waitFor(() => expect(putsDaConfig()).toHaveLength(1))
+    expect(putsDaConfig()[0].logo_url).toBe('')
+  })
+
+  it('sair da tela libera o arquivo local da prévia', async () => {
+    await abrirAparencia(configBase({ logo_url: '' }))
+    await escolherLogo()
+    await waitFor(() => expect(previaDoLogo()).toHaveAttribute('src', BLOB))
+    expect(liberarBlob).not.toHaveBeenCalled()
+
+    cleanup()
+    expect(liberarBlob).toHaveBeenCalledWith(BLOB)
   })
 
   it('Salvar aparência manda os quatro campos e confirma', async () => {
@@ -326,7 +435,7 @@ describe('Seção Aparência', () => {
       expect(titulo()).toHaveValue('Título digitado')
       expect(descricao()).toHaveValue('Descrição digitada')
       expect(screen.getByLabelText('Celular')).toHaveValue('11999887766')
-      expect(within(logo()).getByRole('img', { name: 'Prévia do logo' })).toHaveAttribute('src', URL_PUBLICA)
+      expect(within(logo()).getByRole('img', { name: 'Prévia do logo' })).toHaveAttribute('src', BLOB)
     }
 
     respostaDoPut = () => json(500, { error: 'falha_interna' })

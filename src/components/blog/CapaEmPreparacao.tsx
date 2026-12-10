@@ -8,11 +8,19 @@ export const PRAZO_FALHA_MS = 120_000
 type Estado = 'foto' | 'processando' | 'falhou'
 
 /**
- * Capa cuja URL já é a da CDN. Enquanto o WebP não existe, o GET falha
+ * Imagem (capa ou logo) cuja URL já é a da CDN. Enquanto o WebP não existe, o GET falha
  * e o quadro avisa. Quem acabou de enviar o arquivo não usa isto: a prévia
  * fica no blob até o HEAD 200.
  */
-export function CapaEmPreparacao({ src, className }: { src: string; className?: string }) {
+export function CapaEmPreparacao({
+  src,
+  className,
+  alt = 'Capa do post',
+}: {
+  src: string
+  className?: string
+  alt?: string
+}) {
   const [estado, setEstado] = useState<Estado>('foto')
   const [inicio, setInicio] = useState<number | null>(null)
 
@@ -55,7 +63,7 @@ export function CapaEmPreparacao({ src, className }: { src: string; className?: 
   return (
     <img
       src={src}
-      alt="Capa do post"
+      alt={alt}
       className={className}
       onError={() => {
         setInicio((atual) => atual ?? Date.now())

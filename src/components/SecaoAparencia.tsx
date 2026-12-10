@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
 import {
@@ -12,6 +12,8 @@ import {
   type ContatoDoBlog,
 } from '@/lib/api';
 import { chaveDaConfig } from '@/hooks/useConfigDoBlog';
+import { CapaEmPreparacao } from '@/components/blog/CapaEmPreparacao';
+import { watchUntilReady } from '@/lib/sessionImageUrls';
 
 type Campo = 'titulo' | 'descricao' | 'contato' | 'logo_url';
 type TipoDeContato = 'nenhum' | ContatoDoBlog['tipo'];
@@ -34,6 +36,8 @@ const MOTIVO_DA_API: Record<Campo, string> = {
   contato: 'Confira o contato informado.',
   logo_url: 'Envie o logo de novo.',
 };
+
+const CLASSE_DA_PREVIA = 'h-16 max-w-xs object-contain rounded bg-slate-950 p-1';
 
 const tamanho = (texto: string) => Array.from(texto).length;
 
@@ -71,6 +75,27 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
   const [erroDoLogo, setErroDoLogo] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [salvo, setSalvo] = useState(false);
+
+  // A `public_url` que o envio devolve só existe depois que a API processa a imagem: até o HEAD
+  // dar 200 a prévia é o próprio arquivo, como na capa do post (PostForm).
+  const [previaLocal, setPreviaLocal] = useState<string | null>(null);
+  const previaRef = useRef<string | null>(null);
+  const cancelarVigia = useRef<(() => void) | null>(null);
+
+  function soltarPrevia() {
+    cancelarVigia.current?.();
+    cancelarVigia.current = null;
+    if (previaRef.current) URL.revokeObjectURL(previaRef.current);
+    previaRef.current = null;
+    setPreviaLocal(null);
+  }
+
+  useEffect(() => {
+    return () => {
+      cancelarVigia.current?.();
+      if (previaRef.current) URL.revokeObjectURL(previaRef.current);
+    };
+  }, []);
 
   // Qualquer edição tira a confirmação e o erro do último salvamento.
   const editar = <T,>(definir: (valor: T) => void) => (valor: T) => {
@@ -113,6 +138,13 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
       const { url, public_url } = await blogApi.getUploadURL(arquivo.name, arquivo.type, arquivo.size);
       const resposta = await fetch(url, { method: 'PUT', headers: { 'Content-Type': arquivo.type }, body: arquivo });
       if (!resposta.ok) throw new Error('Erro ao enviar imagem ao S3');
+      soltarPrevia();
+      const local = URL.createObjectURL(arquivo);
+      previaRef.current = local;
+      setPreviaLocal(local);
+      cancelarVigia.current = watchUntilReady(public_url, () => {
+        if (previaRef.current === local) soltarPrevia();
+      });
       setLogoUrl(public_url);
       setAvisos((antes) => ({ ...antes, logo_url: undefined }));
     } catch (err) {
@@ -214,10 +246,13 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
         <p id="aparencia-logo-rotulo" className="text-sm font-medium text-slate-200">
           Logo
         </p>
-        {logoUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={logoUrl} alt="Prévia do logo" className="h-16 max-w-xs object-contain rounded bg-slate-950 p-1" />
-        )}
+        {logoUrl &&
+          (previaLocal ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={previaLocal} alt="Prévia do logo" className={CLASSE_DA_PREVIA} />
+          ) : (
+            <CapaEmPreparacao src={logoUrl} alt="Prévia do logo" className={CLASSE_DA_PREVIA} />
+          ))}
         <div className="flex flex-wrap items-center gap-3">
           <label className="cursor-pointer px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition text-sm font-medium text-slate-200">
             {enviando ? 'Enviando…' : 'Escolher logo'}
@@ -227,6 +262,7 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
             <button
               type="button"
               onClick={() => {
+                soltarPrevia();
                 setLogoUrl('');
                 setSalvo(false);
               }}
