@@ -1,18 +1,12 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
 import { iaApi, type PedidoDeTrecho } from '@/lib/api';
-import {
-  INSTRUCAO_MAX,
-  MSG_IA_FALHOU,
-  MSG_TEXTO_MUDOU,
-  PEDIDOS_PRONTOS,
-  TEMPO_MAXIMO_DA_IA_MS,
-  ehTrechoDaIa,
-  mensagemDaIa,
-} from '@/lib/ia';
+import { INSTRUCAO_MAX, MSG_TEXTO_MUDOU, PEDIDOS_PRONTOS, ehTrechoDaIa } from '@/lib/ia';
+import { useFecharComEscape } from '@/hooks/useFecharComEscape';
+import { usePedidoDaIa } from '@/hooks/usePedidoDaIa';
 
 interface ReescreverComIaDialogProps {
   // O trecho que estava selecionado quando o autor pediu.
@@ -22,61 +16,17 @@ interface ReescreverComIaDialogProps {
   onFechar: () => void;
 }
 
-type Etapa = 'pedido' | 'escrevendo' | 'proposta';
-
 export function ReescreverComIaDialog({ trecho, onUsar, onFechar }: ReescreverComIaDialogProps) {
   const [livre, setLivre] = useState('');
-  const [falha, setFalha] = useState<string | null>(null);
-  const [etapa, setEtapa] = useState<Etapa>('pedido');
-  const [proposta, setProposta] = useState('');
+  const [proposta, setProposta] = useState<string | null>(null);
   const [mudou, setMudou] = useState(false);
 
-  // Janela fechada: a resposta que chegar depois não faz nada (e a chamada é abortada).
-  const aberta = useRef(true);
-  const emAndamento = useRef(false);
-  const abortar = useRef<(() => void) | null>(null);
-
-  useEffect(() => {
-    aberta.current = true;
-    return () => {
-      aberta.current = false;
-      abortar.current?.();
-    };
-  }, []);
-
-  useEffect(() => {
-    const aoApertar = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onFechar();
-    };
-    document.addEventListener('keydown', aoApertar);
-    return () => document.removeEventListener('keydown', aoApertar);
-  }, [onFechar]);
-
-  const pedir = async (pedido: PedidoDeTrecho, instrucao: string) => {
-    if (emAndamento.current) return;
-    emAndamento.current = true;
-    setFalha(null);
-    setEtapa('escrevendo');
-
-    const controle = new AbortController();
-    const prazo = setTimeout(() => controle.abort(), TEMPO_MAXIMO_DA_IA_MS);
-    abortar.current = () => controle.abort();
-    try {
-      const resposta = await iaApi.trecho({ trecho, pedido, instrucao }, controle.signal);
-      if (!aberta.current) return;
-      if (!ehTrechoDaIa(resposta)) throw new Error(MSG_IA_FALHOU);
-      setProposta(resposta.texto);
-      setEtapa('proposta');
-    } catch (err) {
-      if (!aberta.current) return;
-      setFalha(mensagemDaIa(err));
-      setEtapa('pedido');
-    } finally {
-      clearTimeout(prazo);
-      abortar.current = null;
-      emAndamento.current = false;
-    }
-  };
+  useFecharComEscape(onFechar);
+  const { etapa, falha, pedir } = usePedidoDaIa(
+    (signal, pedido: PedidoDeTrecho, instrucao: string) => iaApi.trecho({ trecho, pedido, instrucao }, signal),
+    ehTrechoDaIa,
+    (resposta) => setProposta(resposta.texto),
+  );
 
   const instrucaoLivre = livre.trim();
   const escrevendo = etapa === 'escrevendo';
@@ -95,7 +45,7 @@ export function ReescreverComIaDialog({ trecho, onUsar, onFechar }: ReescreverCo
           Reescrever com IA
         </h2>
 
-        {etapa === 'proposta' ? (
+        {proposta !== null ? (
           <div className="space-y-4">
             <div role="group" aria-label="Trecho original" className="space-y-1">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider" aria-hidden="true">Trecho original</p>

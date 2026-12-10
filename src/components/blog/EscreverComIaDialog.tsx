@@ -1,20 +1,19 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
 import { iaApi, type RascunhoDaIa } from '@/lib/api';
 import {
-  MSG_IA_FALHOU,
   MSG_PALAVRAS_CHAVE,
   MSG_TEMA,
-  TEMPO_MAXIMO_DA_IA_MS,
   ehRascunhoDaIa,
   listaDePalavrasChave,
-  mensagemDaIa,
   palavrasChaveValidas,
   temaValido,
 } from '@/lib/ia';
+import { useFecharComEscape } from '@/hooks/useFecharComEscape';
+import { usePedidoDaIa } from '@/hooks/usePedidoDaIa';
 
 interface EscreverComIaDialogProps {
   // O formulário já tem título, resumo ou texto: o rascunho só entra depois da confirmação.
@@ -23,74 +22,35 @@ interface EscreverComIaDialogProps {
   onFechar: () => void;
 }
 
-type Etapa = 'pedido' | 'escrevendo' | 'confirmar';
-
 export function EscreverComIaDialog({ formularioTemConteudo, onRascunho, onFechar }: EscreverComIaDialogProps) {
   const [tema, setTema] = useState('');
   const [palavras, setPalavras] = useState('');
   const [erroTema, setErroTema] = useState(false);
   const [erroPalavras, setErroPalavras] = useState(false);
-  const [falha, setFalha] = useState<string | null>(null);
-  const [etapa, setEtapa] = useState<Etapa>('pedido');
   const [rascunho, setRascunho] = useState<RascunhoDaIa | null>(null);
 
-  // Janela fechada: a resposta que chegar depois não faz nada (e a chamada é abortada).
-  const aberta = useRef(true);
-  const emAndamento = useRef(false);
-  const abortar = useRef<(() => void) | null>(null);
+  useFecharComEscape(onFechar);
+  const { etapa, falha, pedir } = usePedidoDaIa(
+    (signal, corpo: Parameters<typeof iaApi.rascunho>[0]) => iaApi.rascunho(corpo, signal),
+    ehRascunhoDaIa,
+    (resposta) => {
+      if (formularioTemConteudo()) {
+        setRascunho(resposta);
+      } else {
+        onRascunho(resposta);
+        onFechar();
+      }
+    },
+  );
 
-  useEffect(() => {
-    aberta.current = true;
-    return () => {
-      aberta.current = false;
-      abortar.current?.();
-    };
-  }, []);
-
-  useEffect(() => {
-    const aoApertar = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onFechar();
-    };
-    document.addEventListener('keydown', aoApertar);
-    return () => document.removeEventListener('keydown', aoApertar);
-  }, [onFechar]);
-
-  const escrever = async () => {
-    if (emAndamento.current) return;
+  const escrever = () => {
     const temaOk = temaValido(tema);
     const lista = listaDePalavrasChave(palavras);
     const palavrasOk = palavrasChaveValidas(lista);
     setErroTema(!temaOk);
     setErroPalavras(!palavrasOk);
     if (!temaOk || !palavrasOk) return;
-
-    emAndamento.current = true;
-    setFalha(null);
-    setEtapa('escrevendo');
-
-    const controle = new AbortController();
-    const prazo = setTimeout(() => controle.abort(), TEMPO_MAXIMO_DA_IA_MS);
-    abortar.current = () => controle.abort();
-    try {
-      const resposta = await iaApi.rascunho({ tema: tema.trim(), palavras_chave: lista }, controle.signal);
-      if (!aberta.current) return;
-      if (!ehRascunhoDaIa(resposta)) throw new Error(MSG_IA_FALHOU);
-      if (formularioTemConteudo()) {
-        setRascunho(resposta);
-        setEtapa('confirmar');
-      } else {
-        onRascunho(resposta);
-        onFechar();
-      }
-    } catch (err) {
-      if (!aberta.current) return;
-      setFalha(mensagemDaIa(err));
-      setEtapa('pedido');
-    } finally {
-      clearTimeout(prazo);
-      abortar.current = null;
-      emAndamento.current = false;
-    }
+    pedir({ tema: tema.trim(), palavras_chave: lista });
   };
 
   const escrevendo = etapa === 'escrevendo';
@@ -108,7 +68,7 @@ export function EscreverComIaDialog({ formularioTemConteudo, onRascunho, onFecha
           Escrever com IA
         </h2>
 
-        {etapa === 'confirmar' && rascunho ? (
+        {rascunho !== null ? (
           <div className="space-y-4">
             <p className="text-sm text-slate-300">Substituir o que já está escrito?</p>
             <div className="flex justify-end gap-2">
