@@ -165,6 +165,35 @@ export const blogApi = {
     return { url: data.upload_url, public_url: data.public_url };
   },
 };
+// IA do editor (GET/POST /admin/blog/ia...): situação da conta e rascunho do post.
+export interface SituacaoDaIa {
+  disponivel: boolean;
+  motivo?: string;
+}
+
+export interface RascunhoDaIa {
+  title: string;
+  excerpt: string;
+  content_md: string;
+  seo: { meta_title: string; meta_description: string };
+}
+
+export type PedidoDeTrecho = 'melhorar' | 'encurtar' | 'expandir' | 'simplificar' | 'livre';
+
+export interface TrechoDaIa {
+  texto: string;
+}
+
+export const iaApi = {
+  situacao: (): Promise<SituacaoDaIa> => fetchWithAuth('/admin/blog/ia'),
+
+  rascunho: (corpo: { tema: string; palavras_chave: string[] }, signal?: AbortSignal): Promise<RascunhoDaIa> =>
+    fetchWithAuth('/admin/blog/ia/rascunho', { method: 'POST', body: JSON.stringify(corpo), signal }),
+
+  trecho: (corpo: { trecho: string; pedido: PedidoDeTrecho; instrucao: string }, signal?: AbortSignal): Promise<TrechoDaIa> =>
+    fetchWithAuth('/admin/blog/ia/trecho', { method: 'POST', body: JSON.stringify(corpo), signal }),
+};
+
 export interface PendingTermItem {
   type: string;
   term_id: string;
