@@ -10,10 +10,13 @@ import { CHAVE_DO_STATE, enderecoDeVolta } from '@/lib/redes';
 import { useAuthStore } from '@/store/useAuthStore';
 
 const MSG_FALHA = 'Não foi possível conectar. Tente de novo.';
+const MSG_SEM_PAGINAS =
+  'Sua conta do Facebook não gerencia nenhuma Página. A publicação nas redes funciona só em Página do Facebook, não no perfil pessoal.';
+const ENDERECO_CRIAR_PAGINA = 'https://www.facebook.com/pages/create';
 
 function mensagemDoErro(err: unknown): string {
   const { status, message } = (err ?? {}) as { status?: number; message?: string };
-  if (status === 409 && message === 'sem_paginas') return 'Sua conta do Facebook não gerencia nenhuma Página.';
+  if (status === 409 && message === 'sem_paginas') return MSG_SEM_PAGINAS;
   if (status === 409 && message === 'escolha_expirada') return 'O tempo para escolher a Página acabou. Conecte de novo.';
   return MSG_FALHA;
 }
@@ -93,6 +96,16 @@ function VoltaDaMetaConteudo() {
         {estado === 'erro' && (
           <>
             <h1 className="text-xl font-bold text-white">{mensagem}</h1>
+            {mensagem === MSG_SEM_PAGINAS && (
+              <a
+                href={ENDERECO_CRIAR_PAGINA}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block text-sm font-medium text-accent-400 hover:text-accent-300"
+              >
+                Criar uma Página no Facebook
+              </a>
+            )}
             <Link href="/configuracoes" className="inline-block text-sm font-medium text-accent-400 hover:text-accent-300">
               Voltar às configurações
             </Link>
