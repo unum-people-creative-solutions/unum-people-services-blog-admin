@@ -74,6 +74,17 @@ export function mensagemDoErroDaRede(erro: string): string {
       return 'A conexão com o Facebook caiu. Conecte de novo nas configurações.';
     case 'capa_sem_jpeg':
       return AVISO_DA_CAPA;
+    case 'facebook_sem_confirmacao':
+      return 'O Facebook não confirmou a publicação a tempo. Confira a Página antes de publicar de novo, para não duplicar o post.';
+    case 'meta_sem_resposta':
+      return 'A rede não respondeu a tempo. Confira a Página e o perfil antes de publicar de novo, para não duplicar o post.';
+    case 'falha_na_meta':
+      return 'A rede não aceitou a publicação. Tente de novo em alguns minutos.';
+    case 'post_sem_endereco':
+      return 'O blog ainda não está no ar, então o post não tem endereço para o link.';
+    case 'instagram_error':
+    case 'instagram_expired':
+      return 'O Instagram não aceitou a imagem da capa. Troque a capa e tente de novo.';
     default:
       return `A rede recusou: ${erro}`;
   }

@@ -119,11 +119,41 @@ describe('Volta da Meta', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/configuracoes'))
   })
 
-  it('409 sem_paginas mostra a mensagem de nenhuma Página', async () => {
+  it('409 sem_paginas mostra a regra e o link para criar a Página em outra aba', async () => {
     comoMock(redesApi.conectar).mockRejectedValue(new ErroDaApi('sem_paginas', 409))
     renderVolta()
-    expect(await screen.findByText('Sua conta do Facebook não gerencia nenhuma Página.')).toBeInTheDocument()
+    expect(
+      await screen.findByText(
+        'Sua conta do Facebook não gerencia nenhuma Página. A publicação nas redes funciona só em Página do Facebook, não no perfil pessoal.',
+      ),
+    ).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: 'Criar uma Página no Facebook' })
+    expect(link).toHaveAttribute('href', 'https://www.facebook.com/pages/create')
+    expect(link).toHaveAttribute('target', '_blank')
     expect(push).not.toHaveBeenCalled()
+  })
+
+  it('o link de criar a Página tem rel noopener noreferrer', async () => {
+    comoMock(redesApi.conectar).mockRejectedValue(new ErroDaApi('sem_paginas', 409))
+    renderVolta()
+    const link = await screen.findByRole('link', { name: 'Criar uma Página no Facebook' })
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  it('o link de criar a Página só aparece em sem_paginas', async () => {
+    comoMock(redesApi.conectar).mockRejectedValue(new ErroDaApi('meta_recusou', 502))
+    const generica = renderVolta()
+    expect(await screen.findByText('Não foi possível conectar. Tente de novo.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Criar uma Página no Facebook' })).not.toBeInTheDocument()
+    generica.unmount()
+
+    window.sessionStorage.setItem(CHAVE_DO_STATE, 'estado-bom')
+    comoMock(redesApi.conectar).mockResolvedValue(DUAS_PAGINAS)
+    comoMock(redesApi.escolherPagina).mockRejectedValue(new ErroDaApi('escolha_expirada', 409))
+    renderVolta()
+    await userEvent.click(await screen.findByRole('button', { name: /Clínica Vida/ }))
+    expect(await screen.findByText('O tempo para escolher a Página acabou. Conecte de novo.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Criar uma Página no Facebook' })).not.toBeInTheDocument()
   })
 
   it('409 escolha_expirada ao escolher mostra a mensagem do tempo esgotado', async () => {

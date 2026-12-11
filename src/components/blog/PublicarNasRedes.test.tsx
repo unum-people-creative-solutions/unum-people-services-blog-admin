@@ -295,6 +295,41 @@ describe('Janela Publicar nas redes', () => {
     expect(await screen.findByText(AVISO_DA_CAPA)).toBeInTheDocument()
   })
 
+  it('facebook_sem_confirmacao mostra o aviso de que o Facebook não confirmou', async () => {
+    await publicaInstagramComErro('facebook_sem_confirmacao')
+    expect(
+      await screen.findByText('O Facebook não confirmou a publicação a tempo. Confira a Página antes de publicar de novo, para não duplicar o post.'),
+    ).toBeInTheDocument()
+  })
+
+  it('meta_sem_resposta mostra o aviso de que a rede não respondeu', async () => {
+    await publicaInstagramComErro('meta_sem_resposta')
+    expect(
+      await screen.findByText('A rede não respondeu a tempo. Confira a Página e o perfil antes de publicar de novo, para não duplicar o post.'),
+    ).toBeInTheDocument()
+  })
+
+  it('falha_na_meta mostra o aviso de que a rede não aceitou a publicação', async () => {
+    await publicaInstagramComErro('falha_na_meta')
+    expect(await screen.findByText('A rede não aceitou a publicação. Tente de novo em alguns minutos.')).toBeInTheDocument()
+    expect(screen.queryByText(/falha_na_meta/)).not.toBeInTheDocument()
+  })
+
+  it('post_sem_endereco mostra o aviso de que o blog não está no ar', async () => {
+    await publicaInstagramComErro('post_sem_endereco')
+    expect(await screen.findByText('O blog ainda não está no ar, então o post não tem endereço para o link.')).toBeInTheDocument()
+  })
+
+  it('instagram_error mostra o aviso da imagem da capa', async () => {
+    await publicaInstagramComErro('instagram_error')
+    expect(await screen.findByText('O Instagram não aceitou a imagem da capa. Troque a capa e tente de novo.')).toBeInTheDocument()
+  })
+
+  it('instagram_expired mostra o aviso da imagem da capa', async () => {
+    await publicaInstagramComErro('instagram_expired')
+    expect(await screen.findByText('O Instagram não aceitou a imagem da capa. Troque a capa e tente de novo.')).toBeInTheDocument()
+  })
+
   it('outro erro mostra A rede recusou com o erro', async () => {
     await publicaInstagramComErro('Invalid image ratio')
     expect(await screen.findByText('A rede recusou: Invalid image ratio')).toBeInTheDocument()
