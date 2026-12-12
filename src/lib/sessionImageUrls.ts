@@ -1,5 +1,8 @@
 /** URLs de imagem cujo PUT nesta aba já terminou. Recarregar o módulo esvazia. */
 const urls = new Set<string>()
+/** URLs de imagem que a API recusou (`recusada` ou `erro`) nesta aba. */
+const recusadas = new Set<string>()
+const aoRecusar = new Set<() => void>()
 
 export const PRAZO_MS = 15000
 const INTERVALO_MS = 1000
@@ -14,6 +17,16 @@ export function isSessionImageUrl(url: string | null | undefined): url is string
 
 export function clearSessionImageUrls(): void {
   urls.clear()
+  recusadas.clear()
+}
+
+export function registerRefusedImageUrl(url: string): void {
+  recusadas.add(url)
+  for (const ouvinte of [...aoRecusar]) ouvinte()
+}
+
+export function isRefusedImageUrl(url: string | null | undefined): url is string {
+  return typeof url === 'string' && url.length > 0 && recusadas.has(url)
 }
 
 /** HEAD a cada 1s até 200. Devolve o cancelamento. Não tem prazo: a prévia local cobre a espera. */
@@ -46,7 +59,8 @@ export function watchUntilReady(url: string, onReady: () => void): () => void {
 
 /**
  * HEAD imediato e depois a cada 1s, em paralelo. 200 em todas encerra na hora.
- * Sem 200 — inclusive rede — resolve uma vez ao fim do prazo.
+ * Sem 200 — inclusive rede — resolve uma vez ao fim do prazo. Uma imagem que a API recusa
+ * (registerRefusedImageUrl) também encerra a espera na hora; quem chama confere isRefusedImageUrl.
  */
 export function waitForSessionImages(targets: readonly string[]): Promise<void> {
   if (targets.length === 0) return Promise.resolve()
@@ -59,7 +73,12 @@ export function waitForSessionImages(targets: readonly string[]): Promise<void> 
       settled = true
       clearInterval(interval)
       clearTimeout(deadline)
+      aoRecusar.delete(sePediuRecusada)
       resolve()
+    }
+
+    const sePediuRecusada = () => {
+      if (targets.some((url) => recusadas.has(url))) finish()
     }
 
     const poll = () => {
@@ -81,6 +100,8 @@ export function waitForSessionImages(targets: readonly string[]): Promise<void> 
     // limpá-los mesmo que uma resposta chegue de forma síncrona.
     const interval = setInterval(poll, INTERVALO_MS)
     const deadline = setTimeout(finish, PRAZO_MS)
+    aoRecusar.add(sePediuRecusada)
+    sePediuRecusada()
     poll()
   })
 }

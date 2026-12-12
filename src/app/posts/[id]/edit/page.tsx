@@ -8,7 +8,7 @@ import Link from 'next/link';
 import MenuDoPainel from '@/components/MenuDoPainel';
 import PostForm from '@/components/blog/PostForm';
 import PublicarNasRedes from '@/components/blog/PublicarNasRedes';
-import { blogApi, mensagemDeErro, type Post } from '@/lib/api';
+import { blogApi, ehCapaRecusada, mensagemDeErro, type Post } from '@/lib/api';
 import { useAcessosDoBlog } from '@/hooks/useAcessosDoBlog';
 import { useIaDoBlog } from '@/hooks/useIaDoBlog';
 import { useConfigDoBlog } from '@/hooks/useConfigDoBlog';
@@ -44,6 +44,7 @@ export default function EditPostPage() {
         try {
           await blogApi.publishPost(id);
         } catch (erro) {
+          if (ehCapaRecusada(erro)) throw erro;
           throw new Error(`As alterações foram salvas, mas o post não foi publicado. ${mensagemDeErro(erro, 'Tente publicar pela lista de posts.')}`);
         }
         return lerSeHaRedeParaPublicar();

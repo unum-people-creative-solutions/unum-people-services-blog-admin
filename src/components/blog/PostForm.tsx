@@ -28,13 +28,14 @@ import {
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { blogApi, Post, type ModoDeComentarios, type RascunhoDaIa } from '@/lib/api';
+import { blogApi, MENSAGEM_CAPA_RECUSADA, Post, type ModoDeComentarios, type RascunhoDaIa } from '@/lib/api';
 import type { IaDoBlog } from '@/hooks/useIaDoBlog';
 import { LINK_DOS_PLANOS, MSG_IA_PLANO, MSG_SELECIONE, trechoValido } from '@/lib/ia';
 import { EscreverComIaDialog } from './EscreverComIaDialog';
 import { ReescreverComIaDialog } from './ReescreverComIaDialog';
-import { isSessionImageUrl, registerSessionImageUrl, waitForSessionImages } from '@/lib/sessionImageUrls';
+import { isRefusedImageUrl, isSessionImageUrl, registerSessionImageUrl, waitForSessionImages } from '@/lib/sessionImageUrls';
 import { usePreviaLocal } from '@/hooks/usePreviaLocal';
+import { MENSAGEM_DEMORA } from '@/lib/estadoDaImagem';
 import { CapaEmPreparacao } from './CapaEmPreparacao';
 import { youtubeVideoId } from '@/lib/youtube';
 import { UpLoader } from '@/components/UpLoader';
@@ -132,7 +133,15 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
   const watchTitle = watch('title');
   const watchContent = watch('content_md');
   const watchCoverImage = watch('cover_image_url');
-  const previaLocal = usePreviaLocal();
+  // A API recusou a imagem (a capa sai do campo, com o motivo) ou ela demora (só o aviso; a prévia fica
+  // até a imagem ficar pronta, e então o aviso de demora sai).
+  const previaLocal = usePreviaLocal({
+    aoFalhar: (falha) => {
+      if (falha.tipo !== 'demora') setValue('cover_image_url', '');
+      setUploadError(falha.mensagem);
+    },
+    aoFicarPronta: () => setUploadError((atual) => (atual === MENSAGEM_DEMORA ? null : atual)),
+  });
   const previewLocal = previaLocal.previa;
 
   // Autogeracao de Slug baseada no titulo
@@ -174,7 +183,7 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
 
     try {
       // 1. Obter URL assinada
-      const { url, public_url } = await blogApi.getUploadURL(file.name, file.type, file.size);
+      const { url, public_url, media_id } = await blogApi.getUploadURL(file.name, file.type, file.size);
       setUploadProgress(30);
 
       // 2. Fazer PUT direto no S3 com XMLHttp para acompanhar progresso
@@ -192,7 +201,7 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
       xhr.onload = () => {
         if (xhr.status === 200) {
           registerSessionImageUrl(public_url);
-          previaLocal.definir(file, public_url);
+          previaLocal.definir(file, public_url, media_id);
           setValue('cover_image_url', public_url, { shouldValidate: true });
           setUploading(false);
         } else {
@@ -321,11 +330,23 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
           ? { comments_enabled: initialData.comments_enabled }
           : {}),
     };
+    const cover = payload.cover_image_url;
+    // Capa que a API recusou nesta aba não vai ao ar; o rascunho segue.
+    if (payload.status === 'PUBLISHED' && isRefusedImageUrl(cover)) {
+      setUploadError(MENSAGEM_CAPA_RECUSADA);
+      return;
+    }
     emEsperaRef.current = true;
     setAcaoEmEspera(status ? 'publicar' : 'salvar');
-    const cover = payload.cover_image_url;
     if (payload.status === 'PUBLISHED' && isSessionImageUrl(cover)) {
-      void waitForSessionImages([cover]).then(() => enviar(payload));
+      void waitForSessionImages([cover]).then(() => {
+        if (isRefusedImageUrl(cover)) {
+          setUploadError(MENSAGEM_CAPA_RECUSADA);
+          liberarEspera();
+          return;
+        }
+        enviar(payload);
+      });
       return;
     }
     enviar(payload);
@@ -564,9 +585,11 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
                       )}
                       <button
                         type="button"
+                        aria-label="Remover capa"
                         onClick={() => {
                           previaLocal.soltar();
                           setValue('cover_image_url', '');
+                          setUploadError(null);
                         }}
                         className="p-1.5 bg-red-950/80 border border-red-800/40 text-red-400 rounded-lg hover:bg-red-950 transition"
                       >
@@ -597,7 +620,7 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
                   </div>
                 )}
 
-                {uploadError && <p className="text-[10px] text-red-400 flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" /> {uploadError}</p>}
+                {uploadError && <p role="alert" className="text-[10px] text-red-400 flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" /> {uploadError}</p>}
               </div>
             ) : (
               <div className="space-y-1">
