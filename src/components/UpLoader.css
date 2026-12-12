@@ -1,0 +1,13 @@
+/* O loader da marca - copiado de loader-da-marca/referencia/up-loader.html (door 1), sem mudança de desenho. */
+.up-loader { display: block; aspect-ratio: 461 / 541; height: auto; overflow: visible; }
+.up-loader .up-ghost { opacity: .13; filter: grayscale(1); }
+.up-loader .up-fita { stroke-dasharray: 1 2; animation: up-fita 3.6s infinite cubic-bezier(.65, 0, .35, 1); }
+.up-loader .up-sheen { animation: up-sheen 3.6s infinite cubic-bezier(.4, 0, .2, 1); }
+@keyframes up-fita { 0% { stroke-dashoffset: 1 } 50% { stroke-dashoffset: 0 } 62% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: -1 } }
+@keyframes up-sheen { 0%, 48% { transform: translateX(-520px) } 64%, 100% { transform: translateX(560px) } }
+@keyframes up-pulso { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) {
+  .up-loader .up-fita { animation: none; stroke-dashoffset: 0; }
+  .up-loader .up-sheen { animation: none; }
+  .up-loader { animation: up-pulso 1.6s infinite ease-in-out; }
+}
