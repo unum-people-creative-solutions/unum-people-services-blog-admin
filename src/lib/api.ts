@@ -49,6 +49,7 @@ export const EVENTO_COBRANCA_BLOQUEADA = 'unum:cobranca-bloqueada';
 
 export const MENSAGEM_SEM_PERMISSAO = 'Você não tem permissão para fazer isso nesta empresa.';
 export const MENSAGEM_COTA_DE_IMAGENS = 'Seu blog chegou aos 500 MB de imagens do plano gratuito.';
+export const MENSAGEM_CAPA_RECUSADA = 'A capa deste post não pôde ser usada. Troque a capa antes de publicar.';
 export const MENSAGEM_MODO_FORA_DO_PLANO = 'Aprovar antes de publicar faz parte dos planos pagos.';
 
 // 403 com permissão nomeada vira a frase fixa; o resto usa a mensagem do erro.
@@ -58,6 +59,11 @@ export function mensagemDeErro(err: unknown, padrao: string): string {
     return MENSAGEM_SEM_PERMISSAO;
   }
   return typeof bruto?.message === 'string' && bruto.message ? bruto.message : padrao;
+}
+
+export function ehCapaRecusada(err: unknown): boolean {
+  const bruto = err as { status?: unknown; message?: unknown } | null;
+  return bruto?.status === 409 && bruto.message === MENSAGEM_CAPA_RECUSADA;
 }
 
 async function fetchWithAuth(path: string, options: RequestInit = {}) {
@@ -92,6 +98,10 @@ async function fetchWithAuth(path: string, options: RequestInit = {}) {
     const campo = typeof errData.campo === 'string' ? errData.campo : undefined;
     if (response.status === 403 && motivo === 'cobranca') {
       window.dispatchEvent(new CustomEvent(EVENTO_COBRANCA_BLOQUEADA));
+    }
+    // 409 capa_recusada: a API não publica post cuja capa o otimizador recusou.
+    if (response.status === 409 && errData.error === 'capa_recusada') {
+      throw new ErroDaApi(MENSAGEM_CAPA_RECUSADA, 409);
     }
     throw new ErroDaApi(errData.error || `HTTP error! status: ${response.status}`, response.status, permissao, motivo, campo);
   }

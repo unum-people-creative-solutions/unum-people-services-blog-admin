@@ -18,9 +18,9 @@ import {
   Share2,
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { blogApi, mensagemDeErro, Post } from '@/lib/api';
+import { blogApi, MENSAGEM_CAPA_RECUSADA, mensagemDeErro, Post } from '@/lib/api';
 import { useAcessosDoBlog } from '@/hooks/useAcessosDoBlog';
-import { isSessionImageUrl, waitForSessionImages } from '@/lib/sessionImageUrls';
+import { isRefusedImageUrl, isSessionImageUrl, waitForSessionImages } from '@/lib/sessionImageUrls';
 import TenantSwitcher from '@/components/TenantSwitcher';
 import MenuDoPainel from '@/components/MenuDoPainel';
 import EnderecoDoBlog from '@/components/EnderecoDoBlog';
@@ -167,13 +167,18 @@ export default function PostsPage() {
       return;
     }
     const cover = post.cover_image_url;
+    if (isRefusedImageUrl(cover)) {
+      setActionError(MENSAGEM_CAPA_RECUSADA);
+      return;
+    }
     if (!isSessionImageUrl(cover)) {
       publishMutation.mutate(post.id);
       return;
     }
     setEsperandoCapa((ids) => [...ids, post.id]);
     void waitForSessionImages([cover]).then(() => {
-      publishMutation.mutate(post.id);
+      if (isRefusedImageUrl(cover)) setActionError(MENSAGEM_CAPA_RECUSADA);
+      else publishMutation.mutate(post.id);
       setEsperandoCapa((ids) => ids.filter((id) => id !== post.id));
     });
   };

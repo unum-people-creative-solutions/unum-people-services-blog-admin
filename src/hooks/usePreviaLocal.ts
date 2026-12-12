@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { registerRefusedImageUrl } from '@/lib/sessionImageUrls';
 import { vigiarImagem, type FalhaDaImagem } from '@/hooks/vigiaDaImagem';
 
 // Prévia de uma imagem recém-enviada. A `public_url` só existe depois que a API processa o arquivo,
@@ -56,6 +57,7 @@ export function usePreviaLocal({ aoFalhar }: { aoFalhar?: (falha: FalhaDaImagem)
         },
         aoFalhar: (falha) => {
           if (blob.current !== local) return;
+          if (falha.tipo !== 'demora') registerRefusedImageUrl(publicUrl);
           if (falha.tipo !== 'demora') soltar();
           aoFalharAtual.current?.(falha);
         },

@@ -53,4 +53,36 @@ describe('api da imagem recusada', () => {
     expect(headers.get('Authorization')).toBe('Bearer tok-1')
     expect(headers.get('X-Tenant-ID')).toBe('tenant-1')
   })
+
+  // imagem-recusada-com-aviso S2: a API recusa publicar com a capa recusada (409 capa_recusada).
+  const FRASE_DA_CAPA = 'A capa deste post não pôde ser usada. Troque a capa antes de publicar.'
+  const rotas: Array<[string, () => Promise<unknown>]> = [
+    ['createPost', () => blogApi.createPost({ title: 'T' })],
+    ['updatePost', () => blogApi.updatePost('p-1', { title: 'T' })],
+    ['publishPost', () => blogApi.publishPost('p-1')],
+  ]
+
+  it('409 capa_recusada vira a frase ao criar, editar e publicar', async () => {
+    for (const [, chamar] of rotas) {
+      fetchMock.mockResolvedValueOnce(json(409, { error: 'capa_recusada' }))
+      const erro = await chamar().then(
+        () => null,
+        (e: unknown) => e as { message: string; status: number },
+      )
+      expect(erro?.message).toBe(FRASE_DA_CAPA)
+      expect(erro?.status).toBe(409)
+    }
+  })
+
+  it('409 com outro erro mantem a mensagem da API', async () => {
+    for (const [, chamar] of rotas) {
+      fetchMock.mockResolvedValueOnce(json(409, { error: 'slug_em_uso' }))
+      const erro = await chamar().then(
+        () => null,
+        (e: unknown) => e as { message: string; status: number },
+      )
+      expect(erro?.message).toBe('slug_em_uso')
+      expect(erro?.status).toBe(409)
+    }
+  })
 })

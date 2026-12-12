@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import '@testing-library/jest-dom'
 
 import PostForm from './PostForm'
-import { clearSessionImageUrls } from '@/lib/sessionImageUrls'
+import { clearSessionImageUrls, registerRefusedImageUrl } from '@/lib/sessionImageUrls'
+import type { Post } from '@/lib/api'
 import { useAuthStore } from '@/store/useAuthStore'
 
 // imagem-recusada-com-aviso S1: a capa enviada que a API recusa sai do formulário com o motivo.
@@ -277,5 +278,99 @@ describe('PostForm - imagem recusada', () => {
     await avancar(10_000)
     expect(consultas.length).toBe(consultasAntes)
     expect(cabecas.length).toBe(cabecasAntes)
+  })
+
+  // imagem-recusada-com-aviso S2: o post não é publicado com a capa recusada.
+  const FRASE_DA_CAPA = 'A capa deste post não pôde ser usada. Troque a capa antes de publicar.'
+
+  async function preencher() {
+    fireEvent.change(screen.getByLabelText(/título do post/i), { target: { value: 'Novo Título Legal' } })
+    fireEvent.change(screen.getByLabelText(/resumo \(excerpt\)/i), {
+      target: { value: 'Este é um excelente resumo com mais de dez caracteres.' },
+    })
+    fireEvent.change(screen.getByPlaceholderText(/digite o conteúdo em markdown/i), {
+      target: { value: 'Este é o conteúdo do post que precisa ter mais de vinte caracteres.' },
+    })
+  }
+
+  const comCapa = (url: string): Post => ({
+    id: 'post-1',
+    title: 'Novo Título Legal',
+    slug: 'novo-titulo-legal',
+    excerpt: 'Este é um excelente resumo com mais de dez caracteres.',
+    content_md: 'Este é o conteúdo do post que precisa ter mais de vinte caracteres.',
+    cover_image_url: url,
+    status: 'DRAFT',
+    author_id: 'sub-ana',
+    created_at: '2026-10-01T12:00:00Z',
+    updated_at: '2026-10-01T12:00:00Z',
+  })
+
+  it('salvar e publicar com capa recusada ou em erro nao chama a API', async () => {
+    for (const url of [PUBLICA, PUBLICA_2]) {
+      onSubmit.mockClear()
+      fetchMock.mockClear()
+      registerRefusedImageUrl(url)
+      const { unmount } = render(
+        <PostForm initialData={comCapa(url)} onSubmit={onSubmit} isLoading={false} podeEnviarImagem podePublicar />,
+      )
+      fireEvent.click(screen.getByRole('button', { name: /salvar e publicar/i }))
+      await avancar(50)
+
+      expect(onSubmit).not.toHaveBeenCalled()
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(alerta()?.textContent?.trim()).toBe(FRASE_DA_CAPA)
+      unmount()
+    }
+  })
+
+  it('estado recusado durante a espera de publicar cancela a publicacao', async () => {
+    for (const final of [
+      ['recusada', 'type'],
+      ['erro', 'falha'],
+    ]) {
+      onSubmit.mockClear()
+      xhrs = []
+      let n = 0
+      respostaDoEstado = (id) => (++n < 2 ? estado(id, 'processando') : estado(id, final[0], final[1]))
+      const { unmount } = renderForm()
+      await enviarCapa()
+      await preencher()
+      fireEvent.click(screen.getByRole('button', { name: /salvar e publicar/i }))
+      await avancar(50)
+      expect(onSubmit).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: /publicando/i })).toBeInTheDocument()
+
+      await avancar(2000)
+
+      expect(onSubmit).not.toHaveBeenCalled()
+      expect(alerta()?.textContent?.trim()).toBe(FRASE_DA_CAPA)
+      expect(screen.getByRole('button', { name: /salvar e publicar/i })).toBeInTheDocument()
+      expect(document.querySelector('form')).not.toHaveAttribute('aria-busy')
+      unmount()
+      clearSessionImageUrls()
+    }
+  })
+
+  it('salvar rascunho com capa em processando nao espera a capa', async () => {
+    renderForm()
+    await enviarCapa()
+    const cabecasAntes = cabecas.length
+
+    await preencherESalvar()
+
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(cabecas.length).toBe(cabecasAntes)
+  })
+
+  it('salvar rascunho com capa recusada segue sem bloquear', async () => {
+    registerRefusedImageUrl(PUBLICA)
+    render(<PostForm initialData={comCapa(PUBLICA)} onSubmit={onSubmit} isLoading={false} podeEnviarImagem podePublicar />)
+
+    fireEvent.click(screen.getByRole('button', { name: /salvar post/i }))
+    await avancar(50)
+
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(FRASE_DA_CAPA)).not.toBeInTheDocument()
   })
 })

@@ -28,12 +28,12 @@ import {
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { blogApi, Post, type ModoDeComentarios, type RascunhoDaIa } from '@/lib/api';
+import { blogApi, MENSAGEM_CAPA_RECUSADA, Post, type ModoDeComentarios, type RascunhoDaIa } from '@/lib/api';
 import type { IaDoBlog } from '@/hooks/useIaDoBlog';
 import { LINK_DOS_PLANOS, MSG_IA_PLANO, MSG_SELECIONE, trechoValido } from '@/lib/ia';
 import { EscreverComIaDialog } from './EscreverComIaDialog';
 import { ReescreverComIaDialog } from './ReescreverComIaDialog';
-import { isSessionImageUrl, registerSessionImageUrl, waitForSessionImages } from '@/lib/sessionImageUrls';
+import { isRefusedImageUrl, isSessionImageUrl, registerSessionImageUrl, waitForSessionImages } from '@/lib/sessionImageUrls';
 import { usePreviaLocal } from '@/hooks/usePreviaLocal';
 import { CapaEmPreparacao } from './CapaEmPreparacao';
 import { youtubeVideoId } from '@/lib/youtube';
@@ -327,11 +327,23 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
           ? { comments_enabled: initialData.comments_enabled }
           : {}),
     };
+    const cover = payload.cover_image_url;
+    // Capa que a API recusou nesta aba não vai ao ar; o rascunho segue.
+    if (payload.status === 'PUBLISHED' && isRefusedImageUrl(cover)) {
+      setUploadError(MENSAGEM_CAPA_RECUSADA);
+      return;
+    }
     emEsperaRef.current = true;
     setAcaoEmEspera(status ? 'publicar' : 'salvar');
-    const cover = payload.cover_image_url;
     if (payload.status === 'PUBLISHED' && isSessionImageUrl(cover)) {
-      void waitForSessionImages([cover]).then(() => enviar(payload));
+      void waitForSessionImages([cover]).then(() => {
+        if (isRefusedImageUrl(cover)) {
+          setUploadError(MENSAGEM_CAPA_RECUSADA);
+          liberarEspera();
+          return;
+        }
+        enviar(payload);
+      });
       return;
     }
     enviar(payload);
