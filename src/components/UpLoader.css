@@ -1,6 +1,6 @@
 /* O loader da marca - copiado de loader-da-marca/referencia/up-loader.html (door 1), sem mudança de desenho. */
 .up-loader { display: block; aspect-ratio: 461 / 541; height: auto; overflow: visible; }
-.up-loader .up-ghost { opacity: .13; filter: grayscale(1); }
+.up-loader .up-ghost { opacity: .2; filter: grayscale(1); }
 .up-loader .up-fita { stroke-dasharray: 1 2; animation: up-fita 3.6s infinite cubic-bezier(.65, 0, .35, 1); }
 .up-loader .up-sheen { animation: up-sheen 3.6s infinite cubic-bezier(.4, 0, .2, 1); }
 @keyframes up-fita { 0% { stroke-dashoffset: 1 } 50% { stroke-dashoffset: 0 } 62% { stroke-dashoffset: 0 } 100% { stroke-dashoffset: -1 } }

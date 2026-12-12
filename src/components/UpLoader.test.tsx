@@ -64,6 +64,12 @@ describe('UpLoader', () => {
     expect(maior?.getAttribute('width')).toBe('84')
   })
 
+  it('a logo de fundo do loader tem opacidade .2 e mantém o filtro de cinza', () => {
+    const regra = achatar(bloco(CSS, '.up-loader .up-ghost'))
+    expect(regra).toMatch(/(^|[\s;{])opacity: \.2;/)
+    expect(regra).toContain('filter: grayscale(1)')
+  })
+
   it('serve a imagem da logo de public/logo-up-loader.webp', () => {
     const svg = renderizar()
     const imagens = [...svg.querySelectorAll('image')]
@@ -72,8 +78,6 @@ describe('UpLoader', () => {
     for (const img of imagens) expect(img.getAttribute('href')).toBe('/logo-up-loader.webp')
     const fantasma = svg.querySelector('image.up-ghost')
     expect(fantasma).not.toBeNull()
-    expect(achatar(bloco(CSS, '.up-loader .up-ghost'))).toContain('opacity: .13')
-    expect(achatar(bloco(CSS, '.up-loader .up-ghost'))).toContain('filter: grayscale(1)')
 
     // o arquivo em public/: webp de 256 x 300 px e 11,7 KB
     const bytes = readFileSync(WEBP)
