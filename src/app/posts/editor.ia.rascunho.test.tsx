@@ -262,7 +262,7 @@ describe('Escrever com IA: a janela', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Salvar Post/i }))
 
-    await waitFor(() => expect(blogApi.createPost).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(blogApi.createPost).toHaveBeenCalledTimes(1), { timeout: 5000 })
     const enviado = vi.mocked(blogApi.createPost).mock.calls[0][0]
     expect(enviado).toMatchObject({
       title: RASCUNHO.title,

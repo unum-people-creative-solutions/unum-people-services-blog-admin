@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import { redirectToHostedUI } from '@/lib/pkce';
 import PendingTermsGate from './PendingTermsGate';
+import { UpLoader } from '@/components/UpLoader';
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, hasHydrated, telaDeBloqueioCobranca } = useAuthStore();
@@ -26,7 +27,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
         aria-label="Validando sessao"
         className="flex items-center justify-center min-h-screen bg-slate-900"
       >
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent-500" aria-hidden="true"></div>
+        <UpLoader tamanho={56} rotulo="Carregando" />
       </div>
     );
   }

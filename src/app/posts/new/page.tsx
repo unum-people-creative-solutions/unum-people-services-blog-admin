@@ -87,7 +87,7 @@ export default function NewPostPage() {
 
         {/* Form */}
         <PostForm
-          onSubmit={(data) => mutation.mutate(data)}
+          onSubmit={(data) => mutation.mutateAsync(data).catch(() => undefined)}
           isLoading={mutation.isPending}
           podeEnviarImagem={pode('blog.midia.enviar')}
           podePublicar={pode('blog.post.publicar')}

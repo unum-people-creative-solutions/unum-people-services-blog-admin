@@ -14,6 +14,7 @@ import {
 import { useAcessosDoBlog } from '@/hooks/useAcessosDoBlog';
 import { chaveDaConfig } from '@/hooks/useConfigDoBlog';
 import MenuDoPainel from '@/components/MenuDoPainel';
+import { EsperaDeTrecho } from '@/components/EsperaDeTrecho';
 import TenantSwitcher from '@/components/TenantSwitcher';
 import { useAuthStore } from '@/store/useAuthStore';
 
@@ -341,7 +342,7 @@ function ListaDeComentarios({ tenantId }: { tenantId: string | null }) {
             </button>
           </div>
         ) : lista.isPending ? (
-          <p className="p-8 text-sm text-slate-400">Carregando…</p>
+          <EsperaDeTrecho />
         ) : itens.length === 0 ? (
           <p className="p-8 text-sm text-slate-400">Nenhum comentário aqui.</p>
         ) : (
@@ -369,7 +370,7 @@ export default function ComentariosPage() {
 
   let corpo;
   if (carregando) {
-    corpo = <p className="p-8 text-sm text-slate-400">Carregando…</p>;
+    corpo = <EsperaDeTrecho />;
   } else if (erro) {
     corpo = <p className="p-8 text-sm text-amber-200">Não foi possível carregar suas permissões nesta empresa.</p>;
   } else if (!pode('blog.comentario.moderar')) {
