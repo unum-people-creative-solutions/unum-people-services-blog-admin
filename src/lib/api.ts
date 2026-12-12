@@ -1,6 +1,7 @@
 import { useAuthStore, Tenant } from '@/store/useAuthStore';
 import { redirectToHostedUI } from '@/lib/pkce';
 import type { ResumoDeCobranca } from '@/types/cobranca';
+import type { EstadoDaImagem } from '@/lib/estadoDaImagem';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -174,7 +175,7 @@ export const blogApi = {
     });
   },
 
-  getUploadURL: async (filename: string, contentType: string, size: number): Promise<{ url: string, public_url: string }> => {
+  getUploadURL: async (filename: string, contentType: string, size: number): Promise<{ url: string, public_url: string, media_id?: string }> => {
     let data;
     try {
       data = await fetchWithAuth('/admin/blog/media/upload-url', {
@@ -188,7 +189,13 @@ export const blogApi = {
       }
       throw err;
     }
-    return { url: data.upload_url, public_url: data.public_url };
+    return { url: data.upload_url, public_url: data.public_url, media_id: data.media_id };
+  },
+
+  // O resultado do otimizador para uma imagem enviada: processando, pronta, recusada ou erro.
+  getEstadoDaImagem: async (mediaId: string): Promise<EstadoDaImagem> => {
+    const data = await fetchWithAuth(`/admin/blog/media/${encodeURIComponent(mediaId)}`);
+    return { status: data.status, motivo: data.motivo };
   },
 };
 // IA do editor (GET/POST /admin/blog/ia...): situação da conta e rascunho do post.
