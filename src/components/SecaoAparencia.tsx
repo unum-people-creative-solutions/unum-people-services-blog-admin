@@ -16,7 +16,7 @@ import { CapaEmPreparacao } from '@/components/blog/CapaEmPreparacao';
 import { usePreviaLocal } from '@/hooks/usePreviaLocal';
 import { MENSAGEM_DEMORA } from '@/lib/estadoDaImagem';
 import { UpLoader } from '@/components/UpLoader';
-import { FAMILIAS_DE_TEMAS, temaInicial } from '@/lib/temasDoBlog';
+import { FAMILIAS_DE_TEMAS, TEMAS_DO_BLOG, temaInicial } from '@/lib/temasDoBlog';
 
 type Campo = 'titulo' | 'descricao' | 'contato' | 'logo_url' | 'theme_id';
 type TipoDeContato = 'nenhum' | ContatoDoBlog['tipo'];
@@ -183,6 +183,8 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
       </p>
     ) : null;
   const descrito = (campo: Campo) => (avisos[campo] ? `aparencia-${campo}-aviso` : undefined);
+
+  const temaMarcado = TEMAS_DO_BLOG.find((t) => t.id === temaId) ?? TEMAS_DO_BLOG[0];
 
   const entrada =
     'w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-accent-500';
@@ -381,6 +383,37 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
         ))}
         {aviso('theme_id')}
       </fieldset>
+
+      <section
+        aria-label="Prévia do tema"
+        style={{ backgroundColor: temaMarcado.fundo }}
+        className="space-y-3 rounded-lg border border-slate-700 p-4"
+      >
+        <p style={{ color: temaMarcado.texto }} className="text-lg font-semibold">
+          {titulo.trim() || 'Seu blog'}
+        </p>
+        <p style={{ color: temaMarcado.texto }} className="text-sm">
+          {descricao.trim() || 'A descrição do seu blog aparece aqui.'}
+        </p>
+        <p
+          style={{ backgroundColor: temaMarcado.superficie, color: temaMarcado.texto }}
+          className="rounded-lg p-3 text-sm font-medium"
+        >
+          Título de um post
+        </p>
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden="true"
+          style={{ backgroundColor: temaMarcado.destaque, color: temaMarcado.texto_do_destaque }}
+          className="rounded-lg px-3 py-2 text-sm font-semibold"
+        >
+          Falar no WhatsApp
+        </button>
+        <p style={{ color: temaMarcado.texto }} className="text-xs opacity-80">
+          As fontes do tema aparecem no blog.
+        </p>
+      </section>
 
       {erro && (
         <div role="alert" className="flex items-center gap-3 px-4 py-3 rounded-lg border border-red-800/40 bg-red-950/50 text-red-400 text-sm">

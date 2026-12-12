@@ -249,3 +249,84 @@ describe('Seção Aparência: tema do blog (S1)', () => {
     expect(screen.queryByText(/Não foi possível salvar este tema/)).not.toBeInTheDocument()
   })
 })
+
+const previa = () => screen.getByRole('region', { name: 'Prévia do tema' })
+
+describe('Seção Aparência: prévia do tema (S2)', () => {
+  beforeEach(() => {
+    fetchMock.mockReset()
+    vi.stubGlobal('fetch', fetchMock)
+    useAuthStore.setState({ token: 'tok-1', activeTenantId: TENANT })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('[C16] região Prévia do tema logo abaixo do grupo com título descrição cartão e botão', () => {
+    renderSecao()
+    const regiao = previa()
+    expect(grupoDeTemas().compareDocumentPosition(regiao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(
+      regiao.compareDocumentPosition(screen.getByRole('button', { name: 'Salvar aparência' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(within(regiao).getByText('Clínica Vida')).toBeInTheDocument()
+    expect(within(regiao).getByText('Notícias da clínica')).toBeInTheDocument()
+    expect(within(regiao).getByText('Título de um post')).toBeInTheDocument()
+    expect(within(regiao).getByText('Falar no WhatsApp')).toBeInTheDocument()
+  })
+
+  it('[C17] prévia com título e descrição vazios usa os textos de exemplo', () => {
+    renderSecao({ ...CONFIG, titulo: '', descricao: '' })
+    expect(within(previa()).getByText('Seu blog')).toBeInTheDocument()
+    expect(within(previa()).getByText('A descrição do seu blog aparece aqui.')).toBeInTheDocument()
+  })
+
+  it('[C18] prévia pintada com as cores de cada um dos 45 temas', () => {
+    expect(TEMAS).toHaveLength(45)
+    for (const tema of TEMAS) {
+      const { unmount } = renderSecao({ ...CONFIG, theme_id: tema.id })
+      const regiao = previa()
+      expect(regiao, tema.id).toHaveStyle({ backgroundColor: tema.fundo })
+      expect(within(regiao).getByText('Clínica Vida'), tema.id).toHaveStyle({ color: tema.texto })
+      expect(within(regiao).getByText('Notícias da clínica'), tema.id).toHaveStyle({ color: tema.texto })
+      expect(within(regiao).getByText('Título de um post'), tema.id).toHaveStyle({ backgroundColor: tema.superficie })
+      const botao = within(regiao).getByText('Falar no WhatsApp')
+      expect(botao, tema.id).toHaveStyle({ backgroundColor: tema.destaque, color: tema.texto_do_destaque })
+      unmount()
+    }
+  })
+
+  it('[C19] prévia muda na hora ao marcar tema ou digitar sem enviar pedido', async () => {
+    const user = userEvent.setup()
+    renderSecao()
+    const t7 = TEMAS.find((t) => t.id === 't7')!
+    await user.click(opcao(t7.label))
+    expect(previa()).toHaveStyle({ backgroundColor: t7.fundo })
+    expect(within(previa()).getByText('Falar no WhatsApp')).toHaveStyle({ backgroundColor: t7.destaque })
+    await user.clear(screen.getByLabelText('Título do blog'))
+    await user.type(screen.getByLabelText('Título do blog'), 'Novo nome')
+    expect(within(previa()).getByText('Novo nome')).toBeInTheDocument()
+    await user.clear(screen.getByLabelText('Descrição'))
+    await user.type(screen.getByLabelText('Descrição'), 'Nova descrição')
+    expect(within(previa()).getByText('Nova descrição')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('[C20] prévia traz o aviso das fontes do tema', () => {
+    renderSecao()
+    expect(within(previa()).getByText('As fontes do tema aparecem no blog.')).toBeInTheDocument()
+  })
+
+  it('[C21] botão da prévia fora do teclado e escondido do leitor de tela', async () => {
+    const user = userEvent.setup()
+    renderSecao()
+    expect(screen.queryByRole('button', { name: 'Falar no WhatsApp' })).not.toBeInTheDocument()
+    const botao = within(previa()).getByText('Falar no WhatsApp').closest('button, [aria-hidden]') as HTMLElement
+    expect(botao).toHaveAttribute('tabindex', '-1')
+    expect(botao).toHaveAttribute('aria-hidden', 'true')
+    await user.click(botao)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
