@@ -132,7 +132,13 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
   const watchTitle = watch('title');
   const watchContent = watch('content_md');
   const watchCoverImage = watch('cover_image_url');
-  const previaLocal = usePreviaLocal();
+  // A API recusou a imagem (a capa sai do campo, com o motivo) ou ela demora (só o aviso; a prévia fica).
+  const previaLocal = usePreviaLocal({
+    aoFalhar: (falha) => {
+      if (falha.tipo !== 'demora') setValue('cover_image_url', '');
+      setUploadError(falha.mensagem);
+    },
+  });
   const previewLocal = previaLocal.previa;
 
   // Autogeracao de Slug baseada no titulo
@@ -174,7 +180,7 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
 
     try {
       // 1. Obter URL assinada
-      const { url, public_url } = await blogApi.getUploadURL(file.name, file.type, file.size);
+      const { url, public_url, media_id } = await blogApi.getUploadURL(file.name, file.type, file.size);
       setUploadProgress(30);
 
       // 2. Fazer PUT direto no S3 com XMLHttp para acompanhar progresso
@@ -192,7 +198,7 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
       xhr.onload = () => {
         if (xhr.status === 200) {
           registerSessionImageUrl(public_url);
-          previaLocal.definir(file, public_url);
+          previaLocal.definir(file, public_url, media_id);
           setValue('cover_image_url', public_url, { shouldValidate: true });
           setUploading(false);
         } else {
@@ -564,9 +570,11 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
                       )}
                       <button
                         type="button"
+                        aria-label="Remover capa"
                         onClick={() => {
                           previaLocal.soltar();
                           setValue('cover_image_url', '');
+                          setUploadError(null);
                         }}
                         className="p-1.5 bg-red-950/80 border border-red-800/40 text-red-400 rounded-lg hover:bg-red-950 transition"
                       >
@@ -597,7 +605,7 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
                   </div>
                 )}
 
-                {uploadError && <p className="text-[10px] text-red-400 flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" /> {uploadError}</p>}
+                {uploadError && <p role="alert" className="text-[10px] text-red-400 flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" /> {uploadError}</p>}
               </div>
             ) : (
               <div className="space-y-1">
