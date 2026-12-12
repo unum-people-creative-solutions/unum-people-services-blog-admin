@@ -27,6 +27,7 @@ import EnderecoDoBlog from '@/components/EnderecoDoBlog';
 import { useConfigDoBlog } from '@/hooks/useConfigDoBlog';
 import { useRedesDoBlog } from '@/hooks/useRedesDoBlog';
 import PublicarNasRedes from '@/components/blog/PublicarNasRedes';
+import { UpLoader } from '@/components/UpLoader';
 import { NOME_DA_REDE, haRedeParaPublicar, lerSeHaRedeParaPublicar } from '@/lib/redes';
 import { useAuthStore } from '@/store/useAuthStore';
 
@@ -125,6 +126,12 @@ export default function PostsPage() {
   const handleDelete = (id: string) => {
     deleteMutation.mutate(id);
   };
+
+  // Post cuja ação (publicar, despublicar ou excluir) está em andamento.
+  const emAndamento = (id: string) =>
+    (publishMutation.isPending && publishMutation.variables === id) ||
+    (unpublishMutation.isPending && unpublishMutation.variables === id) ||
+    (deleteMutation.isPending && deleteMutation.variables === id);
 
   const togglePublish = (post: Post) => {
     if (post.status === 'PUBLISHED') {
@@ -378,6 +385,8 @@ export default function PostsPage() {
                           {pode('blog.post.publicar') && (
                             <button
                               onClick={() => togglePublish(post)}
+                              disabled={emAndamento(post.id)}
+                              aria-busy={emAndamento(post.id) || undefined}
                               aria-label={post.status === 'PUBLISHED' ? 'Mudar para Rascunho' : 'Publicar Post'}
                               title={post.status === 'PUBLISHED' ? 'Mudar para Rascunho' : 'Publicar Post'}
                               className={`p-2 rounded-lg border transition ${
@@ -386,7 +395,13 @@ export default function PostsPage() {
                                   : 'bg-green-950/20 border-green-800/30 text-green-400 hover:bg-green-950/40'
                               }`}
                             >
-                              {post.status === 'PUBLISHED' ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Upload className="w-4 h-4" aria-hidden="true" />}
+                              {emAndamento(post.id) ? (
+                                <UpLoader tamanho={18} />
+                              ) : post.status === 'PUBLISHED' ? (
+                                <EyeOff className="w-4 h-4" aria-hidden="true" />
+                              ) : (
+                                <Upload className="w-4 h-4" aria-hidden="true" />
+                              )}
                             </button>
                           )}
                           {pode('blog.post.publicar') && post.status === 'PUBLISHED' && haRedes && (
@@ -412,11 +427,13 @@ export default function PostsPage() {
                           {pode('blog.post.excluir') && (
                             <button
                               onClick={() => setDeleteConfirmId(post.id)}
+                              disabled={emAndamento(post.id)}
+                              aria-busy={emAndamento(post.id) || undefined}
                               aria-label="Excluir Post"
                               title="Excluir Post"
                               className="p-2 rounded-lg border border-slate-850 bg-red-950/10 hover:bg-red-950/40 text-red-500/80 hover:text-red-400 border-red-950/30 hover:border-red-900/60 transition"
                             >
-                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                              {emAndamento(post.id) ? <UpLoader tamanho={18} /> : <Trash2 className="w-4 h-4" aria-hidden="true" />}
                             </button>
                           )}
                         </td>
@@ -464,9 +481,17 @@ export default function PostsPage() {
               </button>
               <button
                 onClick={() => handleDelete(deleteConfirmId)}
-                className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-500 active:bg-red-600 rounded-xl transition text-sm font-medium text-white shadow-lg shadow-red-950/20"
+                disabled={deleteMutation.isPending}
+                className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-500 active:bg-red-600 disabled:opacity-60 rounded-xl transition text-sm font-medium text-white shadow-lg shadow-red-950/20 inline-flex items-center justify-center gap-2"
               >
-                Excluir
+                {deleteMutation.isPending ? (
+                  <>
+                    <UpLoader tamanho={18} />
+                    Excluindo…
+                  </>
+                ) : (
+                  'Excluir'
+                )}
               </button>
             </div>
           </div>

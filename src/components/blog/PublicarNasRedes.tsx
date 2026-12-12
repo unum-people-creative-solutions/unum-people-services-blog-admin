@@ -6,6 +6,7 @@ import { Loader2, X } from 'lucide-react';
 import { mensagemDeErro, redesApi, type RedesDoPost, type ResultadoDePublicarNasRedes, type ResultadoDaRede } from '@/lib/api';
 import { AVISO_DA_CAPA, AVISO_DA_LEGENDA, NOME_DA_REDE, gerarState, legendaValida, mensagemDoErroDaRede } from '@/lib/redes';
 import { useAuthStore } from '@/store/useAuthStore';
+import { UpLoader } from '@/components/UpLoader';
 
 type Rede = 'facebook' | 'instagram';
 
@@ -169,8 +170,15 @@ function Formulario({ postId, redes, aoFechar }: { postId: string; redes: RedesD
         <button type="button" onClick={aoFechar} disabled={publicar.isPending} className={CLASSE_DO_BOTAO_SECUNDARIO}>
           Agora não
         </button>
-        <button type="button" onClick={enviar} disabled={publicar.isPending} className={CLASSE_DO_BOTAO}>
-          {publicar.isPending ? 'Publicando…' : 'Publicar nas redes'}
+        <button type="button" onClick={enviar} disabled={publicar.isPending} className={`${CLASSE_DO_BOTAO} inline-flex items-center gap-2`}>
+          {publicar.isPending ? (
+            <>
+              <UpLoader tamanho={18} />
+              Publicando…
+            </>
+          ) : (
+            'Publicar nas redes'
+          )}
         </button>
       </div>
     </>
