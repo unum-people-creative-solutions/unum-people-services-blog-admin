@@ -267,7 +267,7 @@ export default function PostsPage() {
             {/* Tabela de Posts */}
             {isLoading ? (
               <div className="p-12 flex flex-col items-center justify-center space-y-3">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent-500" />
+                <UpLoader tamanho={56} />
                 <p className="text-slate-400 text-sm">Carregando posts...</p>
               </div>
             ) : isError ? (

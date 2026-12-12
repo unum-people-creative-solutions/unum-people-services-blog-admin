@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Loader2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { mensagemDeErro, redesApi, type RedesDoPost, type ResultadoDePublicarNasRedes, type ResultadoDaRede } from '@/lib/api';
 import { AVISO_DA_CAPA, AVISO_DA_LEGENDA, NOME_DA_REDE, gerarState, legendaValida, mensagemDoErroDaRede } from '@/lib/redes';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -47,7 +47,7 @@ export default function PublicarNasRedes({ postId, aoFechar }: PublicarNasRedesP
 
         {redes.isPending && (
           <div className="flex items-center gap-2 text-sm text-slate-400">
-            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            <UpLoader tamanho={18} />
             Carregando as redes…
           </div>
         )}

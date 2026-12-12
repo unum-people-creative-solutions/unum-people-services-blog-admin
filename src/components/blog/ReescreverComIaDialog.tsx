@@ -2,12 +2,13 @@
 
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
+import { AlertCircle, Sparkles } from 'lucide-react';
 import { iaApi, type PedidoDeTrecho } from '@/lib/api';
 import { INSTRUCAO_MAX, MSG_TEXTO_MUDOU, PEDIDOS_PRONTOS, ehTrechoDaIa } from '@/lib/ia';
 import { useFecharComEscape } from '@/hooks/useFecharComEscape';
 import { usePedidoDaIa } from '@/hooks/usePedidoDaIa';
 import { BOTAO_SECUNDARIO_DA_IA } from './botaoDaIa';
+import { UpLoader } from '@/components/UpLoader';
 
 interface ReescreverComIaDialogProps {
   // O trecho que estava selecionado quando o autor pediu.
@@ -114,7 +115,7 @@ export function ReescreverComIaDialog({ trecho, onUsar, onFechar }: ReescreverCo
 
             {escrevendo && (
               <p role="status" className="flex items-center gap-2 text-sm text-slate-300">
-                <Loader2 className="w-4 h-4 animate-spin text-accent-500" aria-hidden="true" />
+                <UpLoader tamanho={18} />
                 A IA está escrevendo…
               </p>
             )}

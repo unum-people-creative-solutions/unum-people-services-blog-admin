@@ -160,4 +160,13 @@ describe('Lista de posts espera', () => {
     expect(within(confirmacao).queryByRole('button', { name: 'Excluir' })).toBeNull()
     fim()
   })
+
+  it('carregando mostra o UpLoader de 56 px e mantém Carregando posts...', async () => {
+    comoMock(blogApi.listPosts).mockReturnValue(new Promise(() => {}))
+    const { container } = renderLista()
+
+    expect(await screen.findByText('Carregando posts...')).toBeInTheDocument()
+    expect(container.querySelector('svg.up-loader[width="56"]')).not.toBeNull()
+    expect(container.querySelector('.animate-spin')).toBeNull()
+  })
 })

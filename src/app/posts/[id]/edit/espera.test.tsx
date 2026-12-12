@@ -139,4 +139,15 @@ describe('Editar post espera', () => {
     expect(screen.getByLabelText(/resumo \(excerpt\)/i)).toHaveValue('Um resumo com mais de dez caracteres. e ampliado')
     expect(screen.getByPlaceholderText(/digite o conteúdo em markdown/i)).toHaveValue('Conteúdo do post com mais de vinte caracteres. mais um parágrafo')
   })
+
+  it('carregando mostra o UpLoader de 56 px com rótulo Carregando e mantém o texto', async () => {
+    vi.mocked(blogApi.getPost).mockReturnValue(new Promise(() => {}))
+    const { container } = renderEdicao()
+
+    expect(await screen.findByText('Carregando dados do post...')).toBeInTheDocument()
+    const loader = screen.getByRole('img', { name: 'Carregando' })
+    expect(loader).toHaveAttribute('width', '56')
+    expect(loader).toHaveClass('up-loader')
+    expect(container.querySelector('.animate-spin')).toBeNull()
+  })
 })

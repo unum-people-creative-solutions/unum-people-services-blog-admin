@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { EsperaDeTrecho } from '@/components/EsperaDeTrecho';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -138,7 +139,13 @@ function VoltaDaMetaConteudo() {
 
 export default function VoltaDaMetaPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100">Carregando...</div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-slate-950">
+          <EsperaDeTrecho texto="Carregando..." />
+        </div>
+      }
+    >
       <VoltaDaMetaConteudo />
     </Suspense>
   );

@@ -49,4 +49,13 @@ describe('Publicar nas redes espera', () => {
     expect(botao).toBeDisabled()
     expect(botao.querySelector('svg.up-loader[width="18"]')).not.toBeNull()
   })
+
+  it('carregando as redes mostra o UpLoader de 18 px e mantém o texto', async () => {
+    comoMock(redesApi.doPost).mockReturnValue(new Promise(() => {}))
+    renderJanela()
+
+    const texto = await screen.findByText('Carregando as redes…')
+    expect(texto.parentElement?.querySelector('svg.up-loader[width="18"]')).not.toBeNull()
+    expect(document.querySelector('.animate-spin')).toBeNull()
+  })
 })

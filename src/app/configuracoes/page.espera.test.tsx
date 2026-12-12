@@ -107,4 +107,31 @@ describe('Configurações espera', () => {
     soltarEnvio()
     await waitFor(() => expect(screen.queryByText('Enviando…')).toBeNull())
   })
+
+  function expectLoader32AcimaDoTexto() {
+    const texto = screen.getByText('Carregando…')
+    const loader = document.querySelector('svg.up-loader[width="32"]') as SVGElement
+    expect(loader).not.toBeNull()
+    expect(texto.compareDocumentPosition(loader) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+    expect(loader.parentElement).toBe(texto.parentElement)
+    expect(texto.parentElement).toHaveClass('flex-col')
+  }
+
+  it('os acessos carregando mostram o UpLoader de 32 px acima do texto', async () => {
+    fetchMock.mockImplementation((url: unknown) => (caminho(url) === '/me/acessos' ? new Promise(() => {}) : Promise.resolve(json(404, {}))))
+    renderTela()
+
+    expect(await screen.findByText('Carregando…')).toBeInTheDocument()
+    expectLoader32AcimaDoTexto()
+  })
+
+  it('a configuração carregando mostra o UpLoader de 32 px acima do texto', async () => {
+    fetchMock.mockImplementation((url: unknown) =>
+      Promise.resolve(caminho(url) === '/me/acessos' ? json(200, acessos) : new Promise<Response>(() => {})),
+    )
+    renderTela()
+
+    expect(await screen.findByText('Carregando…')).toBeInTheDocument()
+    expectLoader32AcimaDoTexto()
+  })
 })

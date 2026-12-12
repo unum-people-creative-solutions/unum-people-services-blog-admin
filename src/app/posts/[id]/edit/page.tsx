@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { ArrowLeft, Loader2, AlertCircle, Building2 } from 'lucide-react';
+import { ArrowLeft, AlertCircle, Building2 } from 'lucide-react';
 import Link from 'next/link';
 import MenuDoPainel from '@/components/MenuDoPainel';
 import PostForm from '@/components/blog/PostForm';
@@ -14,6 +14,7 @@ import { useIaDoBlog } from '@/hooks/useIaDoBlog';
 import { useConfigDoBlog } from '@/hooks/useConfigDoBlog';
 import { lerSeHaRedeParaPublicar } from '@/lib/redes';
 import { useAuthStore } from '@/store/useAuthStore';
+import { UpLoader } from '@/components/UpLoader';
 
 export default function EditPostPage() {
   const router = useRouter();
@@ -61,7 +62,7 @@ export default function EditPostPage() {
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-slate-950 text-slate-400 space-y-3">
-        <Loader2 className="w-8 h-8 animate-spin text-accent-500" />
+        <UpLoader tamanho={56} rotulo="Carregando" />
         <p className="text-sm">Carregando dados do post...</p>
       </div>
     );
