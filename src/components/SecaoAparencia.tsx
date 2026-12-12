@@ -14,6 +14,7 @@ import {
 import { chaveDaConfig } from '@/hooks/useConfigDoBlog';
 import { CapaEmPreparacao } from '@/components/blog/CapaEmPreparacao';
 import { usePreviaLocal } from '@/hooks/usePreviaLocal';
+import { MENSAGEM_DEMORA } from '@/lib/estadoDaImagem';
 import { UpLoader } from '@/components/UpLoader';
 
 type Campo = 'titulo' | 'descricao' | 'contato' | 'logo_url';
@@ -78,7 +79,15 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
   const [salvo, setSalvo] = useState(false);
 
   // Até a `public_url` existir a prévia é o próprio arquivo, como na capa do post (PostForm).
-  const previaLocal = usePreviaLocal();
+  // Se a API recusa a imagem o logo sai do campo, com o motivo; se demora, só o aviso (a prévia fica
+  // até a imagem ficar pronta, e então o aviso de demora sai).
+  const previaLocal = usePreviaLocal({
+    aoFalhar: (falha) => {
+      if (falha.tipo !== 'demora') setLogoUrl('');
+      setErroDoLogo(falha.mensagem);
+    },
+    aoFicarPronta: () => setErroDoLogo((atual) => (atual === MENSAGEM_DEMORA ? null : atual)),
+  });
 
   // Qualquer edição tira a confirmação e o erro do último salvamento.
   const editar = <T,>(definir: (valor: T) => void) => (valor: T) => {
@@ -118,10 +127,10 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
     setErroDoLogo(null);
     setSalvo(false);
     try {
-      const { url, public_url } = await blogApi.getUploadURL(arquivo.name, arquivo.type, arquivo.size);
+      const { url, public_url, media_id } = await blogApi.getUploadURL(arquivo.name, arquivo.type, arquivo.size);
       const resposta = await fetch(url, { method: 'PUT', headers: { 'Content-Type': arquivo.type }, body: arquivo });
       if (!resposta.ok) throw new Error('Erro ao enviar imagem ao S3');
-      previaLocal.definir(arquivo, public_url);
+      previaLocal.definir(arquivo, public_url, media_id);
       setLogoUrl(public_url);
       setAvisos((antes) => ({ ...antes, logo_url: undefined }));
     } catch (err) {
@@ -248,6 +257,7 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
               onClick={() => {
                 previaLocal.soltar();
                 setLogoUrl('');
+                setErroDoLogo(null);
                 setSalvo(false);
               }}
               className="text-sm text-slate-300 hover:text-white underline"
@@ -256,7 +266,11 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
             </button>
           )}
         </div>
-        {erroDoLogo && <p className="text-sm text-red-400">{erroDoLogo}</p>}
+        {erroDoLogo && (
+          <p role="alert" className="text-sm text-red-400">
+            {erroDoLogo}
+          </p>
+        )}
         {aviso('logo_url')}
       </div>
 
