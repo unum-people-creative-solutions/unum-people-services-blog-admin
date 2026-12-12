@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@testing-library/jest-dom'
 import React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -8,9 +8,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import PostsPage from './page'
 import { acessosApi, blogApi, redesApi, type MeusAcessos, type Post } from '@/lib/api'
 import { useAuthStore } from '@/store/useAuthStore'
+import { clearSessionImageUrls, registerSessionImageUrl } from '@/lib/sessionImageUrls'
 import { comoMock } from '@/test/mocks'
 
-// loader-da-marca S3 (C27 a C31): as ações da lista de posts mostram o UpLoader enquanto esperam.
+// loader-da-marca S3 (C27 a C31, C51): as ações da lista de posts mostram o UpLoader enquanto esperam.
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -76,6 +77,11 @@ const linhaDe = (id: string) => screen.getByText(`Post ${id}`).closest('tr') as 
 const loader18 = (onde: HTMLElement) => onde.querySelector('svg.up-loader[width="18"]')
 
 describe('Lista de posts espera', () => {
+  afterEach(() => {
+    clearSessionImageUrls()
+    vi.unstubAllGlobals()
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     useAuthStore.setState({ token: null, activeTenantId: 'tenant-1', activeTenantName: 'Loja', isAuthenticated: true, isAdmin: false })
@@ -98,6 +104,40 @@ describe('Lista de posts espera', () => {
     expect(loader18(botao)).not.toBeNull()
     expect(botao.querySelector('svg:not(.up-loader)')).toBeNull()
     fim()
+  })
+
+  it('publicar com a capa em preparo mostra o UpLoader, desliga o botão e não agenda um segundo publicar', async () => {
+    const CAPA = 'https://cdn.example/capa-nova.webp'
+    registerSessionImageUrl(CAPA)
+    let capaPronta: () => void = () => {}
+    const headDaCapa = new Promise<{ status: number }>((resolve) => {
+      capaPronta = () => resolve({ status: 200 })
+    })
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(headDaCapa))
+    comoMock(blogApi.listPosts).mockResolvedValue({
+      posts: [{ ...post('a', 'DRAFT'), cover_image_url: CAPA }, post('b', 'DRAFT')],
+      last_key: '',
+    })
+    comoMock(blogApi.publishPost).mockResolvedValue({ message: 'ok' })
+    renderLista()
+    await screen.findByText('Post a')
+    await userEvent.click(within(linhaDe('a')).getByRole('button', { name: 'Publicar Post' }))
+
+    const botao = within(linhaDe('a')).getByRole('button', { name: 'Publicar Post' })
+    expect(blogApi.publishPost).not.toHaveBeenCalled()
+    expect(botao).toHaveAttribute('aria-busy', 'true')
+    expect(botao).toBeDisabled()
+    expect(loader18(botao)).not.toBeNull()
+    expect(botao.querySelector('svg:not(.up-loader)')).toBeNull()
+    await userEvent.click(botao)
+    // os outros posts continuam como estão
+    expect(within(linhaDe('b')).getByRole('button', { name: 'Publicar Post' })).toBeEnabled()
+
+    capaPronta()
+    await waitFor(() => expect(blogApi.publishPost).toHaveBeenCalledTimes(1))
+    expect(blogApi.publishPost).toHaveBeenCalledWith('a')
+    await waitFor(() => expect(within(linhaDe('a')).getByRole('button', { name: 'Publicar Post' })).toBeEnabled())
+    expect(blogApi.publishPost).toHaveBeenCalledTimes(1)
   })
 
   it('despublicar mostra o UpLoader de 18 px no botão do post, desligado e com aria-busy', async () => {

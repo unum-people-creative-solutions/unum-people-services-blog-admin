@@ -51,6 +51,8 @@ export default function PostsPage() {
   // continuava como estava, e parecia que a ação simplesmente não fazia
   // nada (achado investigando "posts não são publicáveis").
   const [actionError, setActionError] = useState<string | null>(null);
+  // Posts cujo publicar espera a capa recém-enviada ficar pronta (até 15 s).
+  const [esperandoCapa, setEsperandoCapa] = useState<string[]>([]);
 
   // Debounce do campo de busca
   useEffect(() => {
@@ -128,12 +130,15 @@ export default function PostsPage() {
   };
 
   // Post cuja ação (publicar, despublicar ou excluir) está em andamento.
+  // A espera da capa em preparo conta: o botão já mostra o andamento antes de publishPost ser chamado.
   const emAndamento = (id: string) =>
+    esperandoCapa.includes(id) ||
     (publishMutation.isPending && publishMutation.variables === id) ||
     (unpublishMutation.isPending && unpublishMutation.variables === id) ||
     (deleteMutation.isPending && deleteMutation.variables === id);
 
   const togglePublish = (post: Post) => {
+    if (emAndamento(post.id)) return;
     if (post.status === 'PUBLISHED') {
       unpublishMutation.mutate(post.id);
       return;
@@ -143,8 +148,10 @@ export default function PostsPage() {
       publishMutation.mutate(post.id);
       return;
     }
+    setEsperandoCapa((ids) => [...ids, post.id]);
     void waitForSessionImages([cover]).then(() => {
       publishMutation.mutate(post.id);
+      setEsperandoCapa((ids) => ids.filter((id) => id !== post.id));
     });
   };
 
