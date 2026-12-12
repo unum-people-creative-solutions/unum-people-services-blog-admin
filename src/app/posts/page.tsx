@@ -31,6 +31,23 @@ import { UpLoader } from '@/components/UpLoader';
 import { NOME_DA_REDE, haRedeParaPublicar, lerSeHaRedeParaPublicar } from '@/lib/redes';
 import { useAuthStore } from '@/store/useAuthStore';
 
+/**
+ * Ids dos posts com uma chamada em andamento. A mutação do useMutation é uma só para a lista inteira
+ * e `variables` guarda só a última chamada: com a de um post pendente, a de outro tira o primeiro daí.
+ * Cada post entra no `onMutate` e sai no `onSettled`.
+ */
+function useIdsEmAndamento() {
+  const [ids, setIds] = useState<ReadonlySet<string>>(() => new Set());
+  const entrou = (id: string) => setIds((atuais) => new Set(atuais).add(id));
+  const saiu = (id: string) =>
+    setIds((atuais) => {
+      const restantes = new Set(atuais);
+      restantes.delete(id);
+      return restantes;
+    });
+  return { ids, entrou, saiu };
+}
+
 export default function PostsPage() {
   const queryClient = useQueryClient();
   const { activeTenantId } = useAuthStore();
@@ -53,6 +70,9 @@ export default function PostsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   // Posts cujo publicar espera a capa recém-enviada ficar pronta (até 15 s).
   const [esperandoCapa, setEsperandoCapa] = useState<string[]>([]);
+  const publicando = useIdsEmAndamento();
+  const despublicando = useIdsEmAndamento();
+  const excluindo = useIdsEmAndamento();
 
   // Debounce do campo de busca
   useEffect(() => {
@@ -76,6 +96,8 @@ export default function PostsPage() {
   // Mutação para deletar post
   const deleteMutation = useMutation({
     mutationFn: (id: string) => blogApi.deletePost(id),
+    onMutate: excluindo.entrou,
+    onSettled: (_dados, _erro, id) => excluindo.saiu(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['posts'] });
       setDeleteConfirmId(null);
@@ -93,6 +115,8 @@ export default function PostsPage() {
       // Publicado no blog: com rede conectada, a janela abre para o post.
       return (await lerSeHaRedeParaPublicar()) ? id : null;
     },
+    onMutate: publicando.entrou,
+    onSettled: (_dados, _erro, id) => publicando.saiu(id),
     onSuccess: (idParaAsRedes) => {
       queryClient.invalidateQueries({ queryKey: ['posts'] });
       setActionError(null);
@@ -106,6 +130,8 @@ export default function PostsPage() {
   // Mutação para despublicar post
   const unpublishMutation = useMutation({
     mutationFn: (id: string) => blogApi.unpublishPost(id),
+    onMutate: despublicando.entrou,
+    onSettled: (_dados, _erro, id) => despublicando.saiu(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['posts'] });
       setActionError(null);
@@ -132,10 +158,7 @@ export default function PostsPage() {
   // Post cuja ação (publicar, despublicar ou excluir) está em andamento.
   // A espera da capa em preparo conta: o botão já mostra o andamento antes de publishPost ser chamado.
   const emAndamento = (id: string) =>
-    esperandoCapa.includes(id) ||
-    (publishMutation.isPending && publishMutation.variables === id) ||
-    (unpublishMutation.isPending && unpublishMutation.variables === id) ||
-    (deleteMutation.isPending && deleteMutation.variables === id);
+    esperandoCapa.includes(id) || publicando.ids.has(id) || despublicando.ids.has(id) || excluindo.ids.has(id);
 
   const togglePublish = (post: Post) => {
     if (emAndamento(post.id)) return;

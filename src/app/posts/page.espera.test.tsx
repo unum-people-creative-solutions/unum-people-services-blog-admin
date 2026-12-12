@@ -156,6 +156,75 @@ describe('Lista de posts espera', () => {
     fim()
   })
 
+  /** Duas chamadas pendentes, a do post `idA` e a de qualquer outro, que terminam quando o teste manda. */
+  function duasEsperas(mock: unknown, idA: string) {
+    const a = esperando()
+    const b = esperando()
+    comoMock(mock).mockImplementation((id: string) => (id === idA ? a.promessa : b.promessa))
+    return { a, b }
+  }
+
+  function emEspera(botao: HTMLElement) {
+    expect(botao).toBeDisabled()
+    expect(botao).toHaveAttribute('aria-busy', 'true')
+    expect(loader18(botao)).not.toBeNull()
+    expect(botao.querySelector('svg:not(.up-loader)')).toBeNull()
+  }
+
+  function livre(botao: HTMLElement) {
+    expect(botao).toBeEnabled()
+    expect(botao).not.toHaveAttribute('aria-busy')
+    expect(loader18(botao)).toBeNull()
+    expect(botao.querySelector('svg')).not.toBeNull()
+  }
+
+  it('publicar um segundo post não solta o primeiro que ainda publica', async () => {
+    const { a, b } = duasEsperas(blogApi.publishPost, 'a')
+    renderLista()
+    await screen.findByText('Post a')
+    await userEvent.click(within(linhaDe('a')).getByRole('button', { name: 'Publicar Post' }))
+    await waitFor(() => expect(blogApi.publishPost).toHaveBeenCalledWith('a'))
+    await userEvent.click(within(linhaDe('b')).getByRole('button', { name: 'Publicar Post' }))
+    await waitFor(() => expect(blogApi.publishPost).toHaveBeenCalledWith('b'))
+
+    const botaoA = within(linhaDe('a')).getByRole('button', { name: 'Publicar Post' })
+    const botaoB = within(linhaDe('b')).getByRole('button', { name: 'Publicar Post' })
+    await waitFor(() => emEspera(botaoB))
+    emEspera(botaoA)
+    await userEvent.click(botaoA)
+    expect(blogApi.publishPost).toHaveBeenCalledTimes(2)
+
+    a.fim()
+    await waitFor(() => livre(within(linhaDe('a')).getByRole('button', { name: 'Publicar Post' })))
+    emEspera(within(linhaDe('b')).getByRole('button', { name: 'Publicar Post' }))
+    b.fim()
+    await waitFor(() => livre(within(linhaDe('b')).getByRole('button', { name: 'Publicar Post' })))
+  })
+
+  it('despublicar um segundo post não solta o primeiro que ainda despublica', async () => {
+    comoMock(blogApi.listPosts).mockResolvedValue({ posts: [post('c', 'PUBLISHED'), post('d', 'PUBLISHED')], last_key: '' })
+    const { a, b } = duasEsperas(blogApi.unpublishPost, 'c')
+    renderLista()
+    await screen.findByText('Post c')
+    await userEvent.click(within(linhaDe('c')).getByRole('button', { name: 'Mudar para Rascunho' }))
+    await waitFor(() => expect(blogApi.unpublishPost).toHaveBeenCalledWith('c'))
+    await userEvent.click(within(linhaDe('d')).getByRole('button', { name: 'Mudar para Rascunho' }))
+    await waitFor(() => expect(blogApi.unpublishPost).toHaveBeenCalledWith('d'))
+
+    const botaoC = within(linhaDe('c')).getByRole('button', { name: 'Mudar para Rascunho' })
+    const botaoD = within(linhaDe('d')).getByRole('button', { name: 'Mudar para Rascunho' })
+    await waitFor(() => emEspera(botaoD))
+    emEspera(botaoC)
+    await userEvent.click(botaoC)
+    expect(blogApi.unpublishPost).toHaveBeenCalledTimes(2)
+
+    a.fim()
+    await waitFor(() => livre(within(linhaDe('c')).getByRole('button', { name: 'Mudar para Rascunho' })))
+    emEspera(within(linhaDe('d')).getByRole('button', { name: 'Mudar para Rascunho' }))
+    b.fim()
+    await waitFor(() => livre(within(linhaDe('d')).getByRole('button', { name: 'Mudar para Rascunho' })))
+  })
+
   async function excluindo() {
     const { promessa, fim } = esperando()
     comoMock(blogApi.deletePost).mockReturnValue(promessa)
