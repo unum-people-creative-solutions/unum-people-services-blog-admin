@@ -16,8 +16,9 @@ import { CapaEmPreparacao } from '@/components/blog/CapaEmPreparacao';
 import { usePreviaLocal } from '@/hooks/usePreviaLocal';
 import { MENSAGEM_DEMORA } from '@/lib/estadoDaImagem';
 import { UpLoader } from '@/components/UpLoader';
+import { FAMILIAS_DE_TEMAS, temaInicial } from '@/lib/temasDoBlog';
 
-type Campo = 'titulo' | 'descricao' | 'contato' | 'logo_url';
+type Campo = 'titulo' | 'descricao' | 'contato' | 'logo_url' | 'theme_id';
 type TipoDeContato = 'nenhum' | ContatoDoBlog['tipo'];
 
 const OPCOES_DE_CONTATO: { valor: TipoDeContato; rotulo: string }[] = [
@@ -30,6 +31,8 @@ const MSG_TITULO = 'Dê um título de até 60 caracteres.';
 const MSG_DESCRICAO = 'Use até 160 caracteres.';
 const MSG_CELULAR = 'Informe um celular com DDD.';
 const MSG_LINK = 'O link precisa começar com https://.';
+const MSG_SALVAR = 'Não foi possível salvar a aparência.';
+const SEM_MENSAGEM_DA_API = /^HTTP error! status: \d+$/;
 
 // Motivo de cada campo que a API recusa (400 config_invalida com `campo`).
 const MOTIVO_DA_API: Record<Campo, string> = {
@@ -37,6 +40,7 @@ const MOTIVO_DA_API: Record<Campo, string> = {
   descricao: MSG_DESCRICAO,
   contato: 'Confira o contato informado.',
   logo_url: 'Envie o logo de novo.',
+  theme_id: 'Não foi possível salvar este tema. Atualize a página e escolha de novo.',
 };
 
 const CLASSE_DA_PREVIA = 'h-16 max-w-xs object-contain rounded bg-slate-950 p-1';
@@ -71,6 +75,7 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
   const [tipo, setTipo] = useState<TipoDeContato>(inicial.tipo);
   const [celular, setCelular] = useState(inicial.celular);
   const [link, setLink] = useState(inicial.link);
+  const [temaId, setTemaId] = useState(() => temaInicial(config.theme_id));
 
   const [avisos, setAvisos] = useState<Partial<Record<Campo, string>>>({});
   const [enviando, setEnviando] = useState(false);
@@ -115,7 +120,12 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
         return;
       }
       setAvisos({});
-      setErro(mensagemDeErro(err, 'Não foi possível salvar a aparência.'));
+      // Sem mensagem da API (só o "HTTP error! status: 500" que fetchWithAuth monta) vale a frase da seção.
+      setErro(
+        SEM_MENSAGEM_DA_API.test(err.message)
+          ? MSG_SALVAR
+          : mensagemDeErro(err, MSG_SALVAR),
+      );
     },
   });
 
@@ -163,7 +173,7 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
     setErro(null);
     setSalvo(false);
     if (Object.keys(novos).length > 0) return;
-    salvar.mutate({ titulo: tituloAparado, descricao: descricaoAparada, logo_url: logoUrl, contato });
+    salvar.mutate({ titulo: tituloAparado, descricao: descricaoAparada, logo_url: logoUrl, contato, theme_id: temaId });
   }
 
   const aviso = (campo: Campo) =>
@@ -325,6 +335,51 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
           </div>
         )}
         {aviso('contato')}
+      </fieldset>
+
+      <fieldset
+        aria-invalid={!!avisos.theme_id}
+        aria-describedby={descrito('theme_id')}
+        className="space-y-3"
+      >
+        <legend className="text-sm font-medium text-slate-200">Tema do blog</legend>
+        <p className="text-xs text-slate-400">
+          Quinze famílias de cores, cada uma em três versões: clara, escura e de alto contraste.
+        </p>
+        {FAMILIAS_DE_TEMAS.map((familia) => (
+          <fieldset key={familia.familia} className="space-y-1">
+            <legend className="text-xs font-medium text-slate-300">{familia.nome}</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {familia.temas.map((tema) => (
+                <label key={tema.id} className="block cursor-pointer">
+                  <input
+                    type="radio"
+                    name="tema"
+                    value={tema.id}
+                    checked={temaId === tema.id}
+                    onChange={() => editar(setTemaId)(tema.id)}
+                    className="peer sr-only"
+                  />
+                  <span
+                    data-testid="amostra-do-tema"
+                    style={{ backgroundColor: tema.fundo }}
+                    className="block space-y-2 rounded-lg border border-slate-700 p-3 peer-checked:ring-2 peer-checked:ring-accent-500 peer-focus-visible:ring-2 peer-focus-visible:ring-accent-500"
+                  >
+                    <span
+                      data-testid="traco-do-tema"
+                      style={{ backgroundColor: tema.destaque }}
+                      className="block h-1 w-8 rounded"
+                    />
+                    <span style={{ color: tema.texto }} className="block text-sm font-medium">
+                      {tema.label}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+        {aviso('theme_id')}
       </fieldset>
 
       {erro && (
