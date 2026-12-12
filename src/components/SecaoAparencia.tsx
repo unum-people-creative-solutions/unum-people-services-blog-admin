@@ -14,6 +14,7 @@ import {
 import { chaveDaConfig } from '@/hooks/useConfigDoBlog';
 import { CapaEmPreparacao } from '@/components/blog/CapaEmPreparacao';
 import { usePreviaLocal } from '@/hooks/usePreviaLocal';
+import { UpLoader } from '@/components/UpLoader';
 
 type Campo = 'titulo' | 'descricao' | 'contato' | 'logo_url';
 type TipoDeContato = 'nenhum' | ContatoDoBlog['tipo'];
@@ -231,7 +232,14 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
           ))}
         <div className="flex flex-wrap items-center gap-3">
           <label className="cursor-pointer px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition text-sm font-medium text-slate-200">
-            {enviando ? 'Enviando…' : 'Escolher logo'}
+            {enviando ? (
+              <span className="inline-flex items-center gap-2">
+                <UpLoader tamanho={18} />
+                Enviando…
+              </span>
+            ) : (
+              'Escolher logo'
+            )}
             <input type="file" accept="image/*" onChange={enviarLogo} disabled={enviando} className="sr-only" />
           </label>
           {logoUrl && (
@@ -319,9 +327,16 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
       <button
         type="submit"
         disabled={salvar.isPending || enviando}
-        className="px-4 py-2 bg-accent-600 hover:bg-accent-500 disabled:opacity-60 rounded-lg transition text-sm font-semibold text-white"
+        className="px-4 py-2 bg-accent-600 hover:bg-accent-500 disabled:opacity-60 rounded-lg transition text-sm font-semibold text-white inline-flex items-center gap-2"
       >
-        Salvar aparência
+        {salvar.isPending ? (
+          <>
+            <UpLoader tamanho={18} />
+            Salvando…
+          </>
+        ) : (
+          'Salvar aparência'
+        )}
       </button>
     </form>
   );

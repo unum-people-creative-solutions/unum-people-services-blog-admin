@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
+import { AlertCircle, Sparkles } from 'lucide-react';
 import { iaApi, type RascunhoDaIa } from '@/lib/api';
 import {
   MSG_PALAVRAS_CHAVE,
@@ -15,6 +15,7 @@ import {
 import { useFecharComEscape } from '@/hooks/useFecharComEscape';
 import { usePedidoDaIa } from '@/hooks/usePedidoDaIa';
 import { BOTAO_SECUNDARIO_DA_IA } from './botaoDaIa';
+import { UpLoader } from '@/components/UpLoader';
 
 interface EscreverComIaDialogProps {
   // O formulário já tem título, resumo ou texto: o rascunho só entra depois da confirmação.
@@ -136,7 +137,7 @@ export function EscreverComIaDialog({ formularioTemConteudo, onRascunho, onFecha
 
             {escrevendo && (
               <p role="status" className="flex items-center gap-2 text-sm text-slate-300">
-                <Loader2 className="w-4 h-4 animate-spin text-accent-500" aria-hidden="true" />
+                <UpLoader tamanho={18} />
                 A IA está escrevendo…
               </p>
             )}

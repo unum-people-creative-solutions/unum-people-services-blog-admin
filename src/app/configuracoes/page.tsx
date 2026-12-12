@@ -10,6 +10,7 @@ import EnderecoDoBlog from '@/components/EnderecoDoBlog';
 import SecaoAparencia from '@/components/SecaoAparencia';
 import SecaoRedes from '@/components/SecaoRedes';
 import MenuDoPainel from '@/components/MenuDoPainel';
+import { EsperaDeTrecho } from '@/components/EsperaDeTrecho';
 import TenantSwitcher from '@/components/TenantSwitcher';
 import { useAuthStore } from '@/store/useAuthStore';
 
@@ -119,7 +120,7 @@ export default function ConfiguracoesPage() {
 
   let corpo;
   if (carregando) {
-    corpo = <p className="p-8 text-sm text-slate-400">Carregando…</p>;
+    corpo = <EsperaDeTrecho />;
   } else if (erroDeAcessos) {
     corpo = <p className="p-8 text-sm text-amber-200">Não foi possível carregar suas permissões nesta empresa.</p>;
   } else if (!podeGerir) {
@@ -137,7 +138,7 @@ export default function ConfiguracoesPage() {
       </div>
     );
   } else if (!config.data) {
-    corpo = <p className="p-8 text-sm text-slate-400">Carregando…</p>;
+    corpo = <EsperaDeTrecho />;
   } else {
     // key: trocar de empresa recomeça a seção com o modo da nova.
     corpo = (

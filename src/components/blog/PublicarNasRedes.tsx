@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Loader2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { mensagemDeErro, redesApi, type RedesDoPost, type ResultadoDePublicarNasRedes, type ResultadoDaRede } from '@/lib/api';
 import { AVISO_DA_CAPA, AVISO_DA_LEGENDA, NOME_DA_REDE, gerarState, legendaValida, mensagemDoErroDaRede } from '@/lib/redes';
 import { useAuthStore } from '@/store/useAuthStore';
+import { UpLoader } from '@/components/UpLoader';
 
 type Rede = 'facebook' | 'instagram';
 
@@ -46,7 +47,7 @@ export default function PublicarNasRedes({ postId, aoFechar }: PublicarNasRedesP
 
         {redes.isPending && (
           <div className="flex items-center gap-2 text-sm text-slate-400">
-            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            <UpLoader tamanho={18} />
             Carregando as redes…
           </div>
         )}
@@ -169,8 +170,15 @@ function Formulario({ postId, redes, aoFechar }: { postId: string; redes: RedesD
         <button type="button" onClick={aoFechar} disabled={publicar.isPending} className={CLASSE_DO_BOTAO_SECUNDARIO}>
           Agora não
         </button>
-        <button type="button" onClick={enviar} disabled={publicar.isPending} className={CLASSE_DO_BOTAO}>
-          {publicar.isPending ? 'Publicando…' : 'Publicar nas redes'}
+        <button type="button" onClick={enviar} disabled={publicar.isPending} className={`${CLASSE_DO_BOTAO} inline-flex items-center gap-2`}>
+          {publicar.isPending ? (
+            <>
+              <UpLoader tamanho={18} />
+              Publicando…
+            </>
+          ) : (
+            'Publicar nas redes'
+          )}
         </button>
       </div>
     </>

@@ -3,7 +3,7 @@
 import { useEffect, useState, Suspense, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { jwtDecode } from 'jwt-decode';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { acessosApi } from '@/lib/api';
 import {
@@ -12,6 +12,7 @@ import {
   PKCE_VERIFIER_STORAGE_KEY,
   AUTH_RETURN_TO_STORAGE_KEY,
 } from '@/lib/pkce';
+import { UpLoader } from '@/components/UpLoader';
 
 function AuthCallbackContent() {
   const searchParams = useSearchParams();
@@ -120,7 +121,7 @@ function AuthCallbackContent() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-950 p-4">
       <div className="flex flex-col items-center gap-4">
-        <Loader2 className="animate-spin text-accent-500 w-12 h-12" />
+        <UpLoader tamanho={56} rotulo="Carregando" />
         <h1 className="text-xl font-bold text-white">{message}</h1>
       </div>
     </div>
@@ -132,7 +133,10 @@ export default function AuthCallbackPage() {
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100">
-          Carregando...
+          <div className="flex flex-col items-center gap-4">
+            <UpLoader tamanho={56} rotulo="Carregando" />
+            <p>Carregando...</p>
+          </div>
         </div>
       }
     >

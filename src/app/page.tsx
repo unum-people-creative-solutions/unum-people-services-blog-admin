@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { UpLoader } from '@/components/UpLoader';
 
 export default function RootPage() {
   const router = useRouter();
@@ -12,7 +13,7 @@ export default function RootPage() {
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-slate-950">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent-500" />
+      <UpLoader tamanho={56} rotulo="Carregando" />
     </div>
   );
 }

@@ -37,6 +37,7 @@ import { isSessionImageUrl, registerSessionImageUrl, waitForSessionImages } from
 import { usePreviaLocal } from '@/hooks/usePreviaLocal';
 import { CapaEmPreparacao } from './CapaEmPreparacao';
 import { youtubeVideoId } from '@/lib/youtube';
+import { UpLoader } from '@/components/UpLoader';
 
 // Helper local de Slugify
 function slugify(text: string): string {
@@ -75,7 +76,8 @@ interface SelecaoDoTexto {
 
 interface PostFormProps {
   initialData?: Post;
-  onSubmit: (data: Partial<Post>) => void;
+  // Se devolver uma promessa, a espera termina quando ela se resolve; senão, quando isLoading volta a false.
+  onSubmit: (data: Partial<Post>) => void | Promise<unknown>;
   isLoading: boolean;
   podeEnviarImagem?: boolean;
   podePublicar?: boolean;
@@ -103,6 +105,11 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Espera de salvar/publicar: do clique (já validado) até a API responder, incluída a espera da capa.
+  const [acaoEmEspera, setAcaoEmEspera] = useState<'salvar' | 'publicar' | null>(null);
+  const emEsperaRef = useRef(false);
+  const estavaCarregando = useRef(false);
 
   const { register, handleSubmit, control, setValue, watch, getValues, setError, formState: { errors } } = useForm<PostFormData>({
     resolver: zodResolver(postSchema),
@@ -273,7 +280,28 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
     return true;
   };
 
+  const liberarEspera = useCallback(() => {
+    estavaCarregando.current = false;
+    emEsperaRef.current = false;
+    setAcaoEmEspera(null);
+  }, []);
+
+  // A resposta chegou quando o isLoading de quem chama volta a false: a camada sai e o botão volta.
+  useEffect(() => {
+    if (isLoading) estavaCarregando.current = true;
+    else if (estavaCarregando.current) liberarEspera();
+  }, [isLoading, liberarEspera]);
+
+  // Chama quem usa o formulário; uma resposta rápida demais pode nunca mostrar isLoading, então a
+  // promessa, quando há, também solta a espera.
+  const enviar = (payload: Partial<Post>) => {
+    const retorno = onSubmit(payload);
+    if (retorno) void Promise.resolve(retorno).then(liberarEspera, liberarEspera);
+  };
+
   const submitPost = (data: PostFormData, status?: 'PUBLISHED') => {
+    // Um segundo clique durante a espera não faz uma segunda chamada.
+    if (emEsperaRef.current) return;
     // A mídia destacada é a foto OU o vídeo (blog-video D1): o envio tira a que
     // não está escolhida, e a API limpa o campo vazio na edição.
     const video = (data.video_url ?? '').trim();
@@ -293,20 +321,24 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
           ? { comments_enabled: initialData.comments_enabled }
           : {}),
     };
+    emEsperaRef.current = true;
+    setAcaoEmEspera(status ? 'publicar' : 'salvar');
     const cover = payload.cover_image_url;
     if (payload.status === 'PUBLISHED' && isSessionImageUrl(cover)) {
-      void waitForSessionImages([cover]).then(() => onSubmit(payload));
+      void waitForSessionImages([cover]).then(() => enviar(payload));
       return;
     }
-    onSubmit(payload);
+    enviar(payload);
   };
 
   const handleFormSubmit = (data: PostFormData) => {
     submitPost(data);
   };
 
+  const emEspera = acaoEmEspera !== null;
+
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-8 relative">
+    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-8 relative" aria-busy={emEspera || undefined}>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         
         {/* Coluna Central / Form Principal */}
@@ -678,27 +710,35 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
           <div className="flex items-center gap-3">
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || emEspera}
               className="flex-1 flex items-center justify-center gap-2 px-5 py-3 bg-accent-600 hover:bg-accent-500 active:opacity-90 disabled:opacity-50 text-white rounded-xl transition text-sm font-bold shadow-lg shadow-accent-950/20"
             >
-              <Save className="w-4 h-4" />
-              Salvar Post
+              {acaoEmEspera === 'salvar' ? <UpLoader tamanho={18} /> : <Save className="w-4 h-4" />}
+              {acaoEmEspera === 'salvar' ? 'Salvando…' : 'Salvar Post'}
             </button>
             {podePublicar && (
               <button
                 type="button"
                 onClick={handleSubmit((data) => submitPost(data, 'PUBLISHED'))}
-                disabled={isLoading}
+                disabled={isLoading || emEspera}
                 className="flex items-center justify-center gap-2 px-5 py-3 bg-slate-800 hover:bg-slate-700 active:opacity-90 disabled:opacity-50 text-white rounded-xl transition text-sm font-bold border border-slate-700/50"
               >
-                <Eye className="w-4 h-4" />
-                Salvar e Publicar
+                {acaoEmEspera === 'publicar' ? <UpLoader tamanho={18} /> : <Eye className="w-4 h-4" />}
+                {acaoEmEspera === 'publicar' ? 'Publicando…' : 'Salvar e Publicar'}
               </button>
             )}
           </div>
 
         </div>
       </div>
+      {emEspera && (
+        <div role="status" className="absolute inset-0 z-30 flex items-start justify-center rounded-xl bg-slate-950/70 backdrop-blur-[2px]">
+          <div className="sticky top-[40vh] flex flex-col items-center gap-3 text-sm font-semibold text-slate-100">
+            <UpLoader tamanho={84} />
+            <p>{acaoEmEspera === 'publicar' ? 'Publicando o post…' : 'Salvando o post…'}</p>
+          </div>
+        </div>
+      )}
       {reescrevendo && ia === 'disponivel' && (
         <ReescreverComIaDialog
           trecho={reescrevendo.trecho}

@@ -7,6 +7,7 @@ import { useTenants } from '@/hooks/useTenants';
 import { acessosApi, cobrancaApi, EVENTO_COBRANCA_BLOQUEADA } from '@/lib/api';
 import type { ResumoDeCobranca } from '@/types/cobranca';
 import TelaDeBloqueioCobranca from './TelaDeBloqueioCobranca';
+import { UpLoader } from '@/components/UpLoader';
 
 // Leitura de GET /me/cobranca de uma empresa (cobranca-e-plano-do-cliente RF2-63).
 interface Leitura {
@@ -21,7 +22,7 @@ const carregando = (
     aria-label="Verificando servicos contratados"
     className="flex items-center justify-center min-h-screen bg-slate-900"
   >
-    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent-500" aria-hidden="true"></div>
+    <UpLoader tamanho={56} rotulo="Carregando" />
   </div>
 );
 
