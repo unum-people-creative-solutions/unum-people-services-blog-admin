@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@testing-library/jest-dom'
@@ -49,11 +49,12 @@ const fetchMock = vi.fn()
 
 function renderTela() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <ConfiguracoesPage />
     </QueryClientProvider>,
   )
+  return client
 }
 
 describe('Configurações espera', () => {
@@ -129,9 +130,13 @@ describe('Configurações espera', () => {
     fetchMock.mockImplementation((url: unknown) =>
       Promise.resolve(caminho(url) === '/me/acessos' ? json(200, acessos) : new Promise<Response>(() => {})),
     )
-    renderTela()
+    const client = renderTela()
 
-    expect(await screen.findByText('Carregando…')).toBeInTheDocument()
+    // Espera os acessos lidos: antes disso o "Carregando…" na tela é o dos acessos, não o da configuração.
+    await waitFor(() => expect(client.getQueryState(['acessos', 'tenant-1'])?.status).toBe('success'))
+    await act(async () => {})
+    expect(client.getQueryState(['config', 'tenant-1'])?.status).toBe('pending')
+    expect(screen.getByText('Carregando…')).toBeInTheDocument()
     expectLoader32AcimaDoTexto()
   })
 })
