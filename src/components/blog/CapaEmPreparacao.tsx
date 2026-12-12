@@ -1,11 +1,14 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+
+import { blogApi } from '@/lib/api'
+import { fraseDaImagemSalva, idDaUrlDaCdn } from '@/lib/estadoDaImagem'
 
 export const INTERVALO_TENTATIVA_MS = 3000
 export const PRAZO_FALHA_MS = 120_000
 
-type Estado = 'foto' | 'processando' | 'falhou'
+type Estado = 'foto' | 'processando' | 'falhou' | 'recusada'
 
 /**
  * Imagem (capa ou logo) cuja URL já é a da CDN. Enquanto o WebP não existe, o GET falha
@@ -23,6 +26,12 @@ export function CapaEmPreparacao({
 }) {
   const [estado, setEstado] = useState<Estado>('foto')
   const [inicio, setInicio] = useState<number | null>(null)
+  const [frase, setFrase] = useState('')
+  const consultada = useRef<string | null>(null)
+  const srcAtual = useRef(src)
+  useEffect(() => {
+    srcAtual.current = src
+  }, [src])
 
   // Imagem nova: volta ao estado inicial. Ajuste durante a renderização, como
   // recomenda o React, em vez de um efeito que renderiza duas vezes.
@@ -31,6 +40,24 @@ export function CapaEmPreparacao({
     setSrcAnterior(src)
     setEstado('foto')
     setInicio(null)
+  }
+
+  // A imagem que falhou: pergunta uma vez à API se ela foi recusada. Quem falha em responder segue a espera.
+  const consultar = () => {
+    const id = idDaUrlDaCdn(src)
+    if (id === null || consultada.current === src) return
+    consultada.current = src
+    const consultado = src
+    blogApi
+      .getEstadoDaImagem(id)
+      .then((resultado) => {
+        if (srcAtual.current !== consultado) return
+        if (resultado.status === 'recusada' || resultado.status === 'erro') {
+          setFrase(fraseDaImagemSalva(resultado.motivo))
+          setEstado('recusada')
+        }
+      })
+      .catch(() => {})
   }
 
   useEffect(() => {
@@ -50,9 +77,11 @@ export function CapaEmPreparacao({
 
   if (estado !== 'foto') {
     const texto =
-      estado === 'processando'
-        ? 'A imagem está sendo preparada.'
-        : 'A imagem não ficou pronta.'
+      estado === 'recusada'
+        ? `A imagem não pôde ser usada: ${frase}`
+        : estado === 'processando'
+          ? 'A imagem está sendo preparada.'
+          : 'A imagem não ficou pronta.'
     return (
       <span role="img" aria-label={texto} className={className}>
         {texto}
@@ -68,6 +97,7 @@ export function CapaEmPreparacao({
       onError={() => {
         setInicio((atual) => atual ?? Date.now())
         setEstado('processando')
+        consultar()
       }}
     />
   )

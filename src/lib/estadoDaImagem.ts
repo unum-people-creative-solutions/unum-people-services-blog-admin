@@ -27,3 +27,15 @@ export function fraseDoMotivo(motivo: string | undefined): string {
 export function mensagemDeRecusa(motivo: string | undefined): string {
   return `Não foi possível usar esta imagem: ${fraseDoMotivo(motivo)}`
 }
+
+const URL_DA_CDN = /^https:\/\/[^/]+\/optimized\/[^/]+\/([^/]+)\.webp$/
+
+/** O id da imagem numa URL `https://<host>/optimized/<conta>/<id>.webp`; outra URL não tem estado a consultar. */
+export function idDaUrlDaCdn(url: string): string | null {
+  return URL_DA_CDN.exec(url)?.[1] ?? null
+}
+
+/** A frase do motivo para uma imagem que já estava salva: pede para trocar, não para enviar outra. */
+export function fraseDaImagemSalva(motivo: string | undefined): string {
+  return fraseDoMotivo(motivo).replace('Envie outra.', 'Troque a imagem.')
+}

@@ -373,4 +373,28 @@ describe('PostForm - imagem recusada', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expect(screen.queryByText(FRASE_DA_CAPA)).not.toBeInTheDocument()
   })
+
+  it('capa salva que nao carrega mostra o motivo', async () => {
+    respostaDoEstado = (id) => estado(id, 'recusada', 'size')
+    const post: Post = {
+      id: 'p-1',
+      title: 'Titulo',
+      slug: 'titulo',
+      excerpt: 'Resumo',
+      cover_image_url: 'https://cdn.example/optimized/conta-1/abc123.webp',
+      status: 'DRAFT',
+      author_id: 'a-1',
+      created_at: '2026-12-01T00:00:00Z',
+      updated_at: '2026-12-01T00:00:00Z',
+    }
+    render(<PostForm initialData={post} onSubmit={onSubmit} isLoading={false} podeEnviarImagem podePublicar />)
+    fireEvent.error(screen.getByRole('img', { name: 'Capa do post' }))
+    await avancar(0)
+
+    expect(consultas).toEqual(['abc123'])
+    expect(
+      screen.getByRole('img', { name: 'A imagem não pôde ser usada: o arquivo passa de 10 MB. Troque a imagem.' }),
+    ).toBeInTheDocument()
+    expect(capa()).not.toBeInTheDocument()
+  })
 })

@@ -52,6 +52,7 @@ let publicas: string[]
 let respostaDoEstado: (id: string, numero: number) => Response | Promise<Response>
 let criarBlob: MockInstance
 let liberarBlob: MockInstance
+let logoSalvo: string
 
 const caminho = (url: unknown) => String(url).replace(/^https?:\/\/localhost:3000/, '')
 const consultasDe = (id: string) => consultas.filter((c) => c === id).length
@@ -98,6 +99,7 @@ describe('Aparência - logo recusado', () => {
     consultas = []
     puts = []
     publicas = [PUBLICA, PUBLICA_2]
+    logoSalvo = ''
     respostaDoEstado = (id) => estado(id, 'processando')
     let presigns = 0
     fetchMock.mockImplementation(async (url: unknown, init: RequestInit = {}) => {
@@ -107,7 +109,7 @@ describe('Aparência - logo recusado', () => {
         return new Response(null, { status: 404 })
       }
       if (alvo === '/me/acessos') return json(200, acessos)
-      if (alvo === '/admin/blog/config' && (init.method ?? 'GET') === 'GET') return json(200, config)
+      if (alvo === '/admin/blog/config' && (init.method ?? 'GET') === 'GET') return json(200, { ...config, logo_url: logoSalvo })
       if (alvo === '/admin/blog/config' && init.method === 'PUT') {
         const corpo = JSON.parse(init.body as string) as Record<string, unknown>
         puts.push(corpo)
@@ -255,5 +257,21 @@ describe('Aparência - logo recusado', () => {
     await avancar(10_000)
     expect(consultas.length).toBe(consultasAntes)
     expect(cabecas.length).toBe(cabecasAntes)
+  })
+
+  it('logo salvo que nao carrega mostra o motivo', async () => {
+    logoSalvo = 'https://cdn.example/optimized/conta-1/logo1.webp'
+    respostaDoEstado = (id) => estado(id, 'recusada', 'pixels')
+    await abrirAparencia()
+    fireEvent.error(previa()!)
+    await avancar(0)
+
+    expect(consultas).toEqual(['logo1'])
+    expect(
+      within(logo()).getByRole('img', {
+        name: 'A imagem não pôde ser usada: a imagem passa de 25 megapixels. Troque a imagem.',
+      }),
+    ).toBeInTheDocument()
+    expect(previa()).not.toBeInTheDocument()
   })
 })
