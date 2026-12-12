@@ -159,6 +159,10 @@ export default function PostsPage() {
   // A espera da capa em preparo conta: o botão já mostra o andamento antes de publishPost ser chamado.
   const emAndamento = (id: string) =>
     esperandoCapa.includes(id) || publicando.ids.has(id) || despublicando.ids.has(id) || excluindo.ids.has(id);
+  // Só o botão da ação em andamento mostra o loader e aria-busy; o vizinho do mesmo post só fica desligado.
+  const publicarEmAndamento = (id: string) =>
+    esperandoCapa.includes(id) || publicando.ids.has(id) || despublicando.ids.has(id);
+  const excluirEmAndamento = (id: string) => excluindo.ids.has(id);
 
   const togglePublish = (post: Post) => {
     if (emAndamento(post.id)) return;
@@ -421,7 +425,7 @@ export default function PostsPage() {
                             <button
                               onClick={() => togglePublish(post)}
                               disabled={emAndamento(post.id)}
-                              aria-busy={emAndamento(post.id) || undefined}
+                              aria-busy={publicarEmAndamento(post.id) || undefined}
                               aria-label={post.status === 'PUBLISHED' ? 'Mudar para Rascunho' : 'Publicar Post'}
                               title={post.status === 'PUBLISHED' ? 'Mudar para Rascunho' : 'Publicar Post'}
                               className={`p-2 rounded-lg border transition ${
@@ -430,7 +434,7 @@ export default function PostsPage() {
                                   : 'bg-green-950/20 border-green-800/30 text-green-400 hover:bg-green-950/40'
                               }`}
                             >
-                              {emAndamento(post.id) ? (
+                              {publicarEmAndamento(post.id) ? (
                                 <UpLoader tamanho={18} />
                               ) : post.status === 'PUBLISHED' ? (
                                 <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -463,12 +467,12 @@ export default function PostsPage() {
                             <button
                               onClick={() => setDeleteConfirmId(post.id)}
                               disabled={emAndamento(post.id)}
-                              aria-busy={emAndamento(post.id) || undefined}
+                              aria-busy={excluirEmAndamento(post.id) || undefined}
                               aria-label="Excluir Post"
                               title="Excluir Post"
                               className="p-2 rounded-lg border border-slate-850 bg-red-950/10 hover:bg-red-950/40 text-red-500/80 hover:text-red-400 border-red-950/30 hover:border-red-900/60 transition"
                             >
-                              {emAndamento(post.id) ? <UpLoader tamanho={18} /> : <Trash2 className="w-4 h-4" aria-hidden="true" />}
+                              {excluirEmAndamento(post.id) ? <UpLoader tamanho={18} /> : <Trash2 className="w-4 h-4" aria-hidden="true" />}
                             </button>
                           )}
                         </td>
