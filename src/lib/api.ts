@@ -270,6 +270,8 @@ export interface ConfigDoBlog {
   descricao?: string;
   logo_url?: string;
   contato?: ContatoDoBlog | null;
+  // Tema do blog gratuito (id do catálogo das páginas); sem o campo vale t1.
+  theme_id?: string;
 }
 
 export type ContatoDoBlog = { tipo: 'whatsapp' | 'link'; valor: string };
@@ -279,6 +281,7 @@ export interface AparenciaDoBlog {
   descricao: string;
   logo_url: string;
   contato: ContatoDoBlog | null;
+  theme_id: string;
 }
 
 // POST /admin/blog/presenca: registra que o dono entrou no painel (blog gratuito).

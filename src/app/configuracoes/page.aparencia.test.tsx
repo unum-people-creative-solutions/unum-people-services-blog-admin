@@ -410,17 +410,18 @@ describe('Seção Aparência', () => {
     expect(criarBlob).not.toHaveBeenCalled()
   })
 
-  it('Salvar aparência manda os quatro campos e confirma', async () => {
+  it('Salvar aparência manda os cinco campos e confirma', async () => {
     await abrirAparencia()
     await salvar()
     expect(await screen.findByText('Aparência salva. O blog mostra a mudança em até 2 minutos.')).toBeInTheDocument()
     expect(putsDaConfig()).toHaveLength(1)
-    expect(Object.keys(putsDaConfig()[0]).sort()).toEqual(['contato', 'descricao', 'logo_url', 'titulo'])
+    expect(Object.keys(putsDaConfig()[0]).sort()).toEqual(['contato', 'descricao', 'logo_url', 'theme_id', 'titulo'])
     expect(putsDaConfig()[0]).toEqual({
       titulo: 'Meu Blog',
       descricao: 'Receitas simples',
       logo_url: 'https://cdn.example/logo.png',
       contato: null,
+      theme_id: 't1',
     })
   })
 
