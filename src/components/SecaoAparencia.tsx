@@ -14,6 +14,7 @@ import {
 import { chaveDaConfig } from '@/hooks/useConfigDoBlog';
 import { CapaEmPreparacao } from '@/components/blog/CapaEmPreparacao';
 import { usePreviaLocal } from '@/hooks/usePreviaLocal';
+import { MENSAGEM_DEMORA } from '@/lib/estadoDaImagem';
 import { UpLoader } from '@/components/UpLoader';
 
 type Campo = 'titulo' | 'descricao' | 'contato' | 'logo_url';
@@ -78,12 +79,14 @@ export default function SecaoAparencia({ config, tenantId }: { config: ConfigDoB
   const [salvo, setSalvo] = useState(false);
 
   // Até a `public_url` existir a prévia é o próprio arquivo, como na capa do post (PostForm).
-  // Se a API recusa a imagem o logo sai do campo, com o motivo; se demora, só o aviso (a prévia fica).
+  // Se a API recusa a imagem o logo sai do campo, com o motivo; se demora, só o aviso (a prévia fica
+  // até a imagem ficar pronta, e então o aviso de demora sai).
   const previaLocal = usePreviaLocal({
     aoFalhar: (falha) => {
       if (falha.tipo !== 'demora') setLogoUrl('');
       setErroDoLogo(falha.mensagem);
     },
+    aoFicarPronta: () => setErroDoLogo((atual) => (atual === MENSAGEM_DEMORA ? null : atual)),
   });
 
   // Qualquer edição tira a confirmação e o erro do último salvamento.

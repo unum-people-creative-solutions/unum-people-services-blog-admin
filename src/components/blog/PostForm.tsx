@@ -35,6 +35,7 @@ import { EscreverComIaDialog } from './EscreverComIaDialog';
 import { ReescreverComIaDialog } from './ReescreverComIaDialog';
 import { isRefusedImageUrl, isSessionImageUrl, registerSessionImageUrl, waitForSessionImages } from '@/lib/sessionImageUrls';
 import { usePreviaLocal } from '@/hooks/usePreviaLocal';
+import { MENSAGEM_DEMORA } from '@/lib/estadoDaImagem';
 import { CapaEmPreparacao } from './CapaEmPreparacao';
 import { youtubeVideoId } from '@/lib/youtube';
 import { UpLoader } from '@/components/UpLoader';
@@ -132,12 +133,14 @@ export default function PostForm({ initialData, onSubmit, isLoading, podeEnviarI
   const watchTitle = watch('title');
   const watchContent = watch('content_md');
   const watchCoverImage = watch('cover_image_url');
-  // A API recusou a imagem (a capa sai do campo, com o motivo) ou ela demora (só o aviso; a prévia fica).
+  // A API recusou a imagem (a capa sai do campo, com o motivo) ou ela demora (só o aviso; a prévia fica
+  // até a imagem ficar pronta, e então o aviso de demora sai).
   const previaLocal = usePreviaLocal({
     aoFalhar: (falha) => {
       if (falha.tipo !== 'demora') setValue('cover_image_url', '');
       setUploadError(falha.mensagem);
     },
+    aoFicarPronta: () => setUploadError((atual) => (atual === MENSAGEM_DEMORA ? null : atual)),
   });
   const previewLocal = previaLocal.previa;
 

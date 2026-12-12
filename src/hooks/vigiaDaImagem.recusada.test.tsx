@@ -32,8 +32,9 @@ const avancar = (ms: number) =>
 
 function montar() {
   const aoFalhar = vi.fn()
-  const vista = renderHook(() => usePreviaLocal({ aoFalhar }))
-  return { ...vista, aoFalhar }
+  const aoFicarPronta = vi.fn()
+  const vista = renderHook(() => usePreviaLocal({ aoFalhar, aoFicarPronta }))
+  return { ...vista, aoFalhar, aoFicarPronta }
 }
 
 describe('vigia da imagem', () => {
@@ -213,6 +214,75 @@ describe('vigia da imagem', () => {
     await avancar(10_000)
     expect(consultasDe('m-1')).toBe(60)
     expect(aoFalhar).toHaveBeenCalledTimes(1)
+  })
+
+  // Achado do the-judge: o prazo de 120 s só para a consulta do estado; a vigia da CDN segue, para a prévia
+  // voltar à `public_url` e o aviso de demora sair quando a imagem ficar pronta.
+  it('depois do aviso de demora a vigia da CDN segue e o 200 solta a previa', async () => {
+    statusDaCabeca = (numero) => (numero >= 126 ? 200 : 404)
+    const { result, aoFalhar, aoFicarPronta } = montar()
+    act(() => result.current.definir(arquivo(), PUBLICA, 'm-1'))
+    await avancar(120_000)
+    expect(aoFalhar).toHaveBeenCalledTimes(1)
+    expect(aoFalhar).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'demora', mensagem: MENSAGEM_DEMORA }))
+    expect(result.current.previa).toBe('blob:local-1')
+    expect(aoFicarPronta).not.toHaveBeenCalled()
+
+    const cabecasNoPrazo = cabecas.length
+    await avancar(3000)
+    expect(cabecas.length).toBe(cabecasNoPrazo + 3)
+    expect(result.current.previa).toBe('blob:local-1')
+
+    await avancar(2000)
+    expect(cabecas.length).toBe(126)
+    expect(result.current.previa).toBeNull()
+    expect(liberarBlob).toHaveBeenCalledWith('blob:local-1')
+    expect(aoFicarPronta).toHaveBeenCalledTimes(1)
+    expect(aoFalhar).toHaveBeenCalledTimes(1)
+    expect(consultasDe('m-1')).toBe(60)
+
+    await avancar(10_000)
+    expect(cabecas.length).toBe(126)
+    expect(consultasDe('m-1')).toBe(60)
+  })
+
+  it('consulta em voo no prazo que volta processando nao agenda outra', async () => {
+    let tardia: (resposta: Response) => void = () => {}
+    respostaDoEstado = (id, numero) =>
+      numero === 60 ? new Promise<Response>((resolve) => (tardia = resolve)) : estado(id, 'processando')
+    const { result, aoFalhar } = montar()
+    act(() => result.current.definir(arquivo(), PUBLICA, 'm-1'))
+    await avancar(120_000)
+    expect(aoFalhar).toHaveBeenCalledTimes(1)
+    expect(consultasDe('m-1')).toBe(60)
+
+    await act(async () => {
+      tardia(estado('m-1', 'processando'))
+      await vi.advanceTimersByTimeAsync(10_000)
+    })
+    expect(consultasDe('m-1')).toBe(60)
+    expect(aoFalhar).toHaveBeenCalledTimes(1)
+  })
+
+  it('recusada que chega depois do aviso de demora ainda tira a imagem', async () => {
+    let tardia: (resposta: Response) => void = () => {}
+    respostaDoEstado = (id, numero) =>
+      numero === 60 ? new Promise<Response>((resolve) => (tardia = resolve)) : estado(id, 'processando')
+    const { result, aoFalhar } = montar()
+    act(() => result.current.definir(arquivo(), PUBLICA, 'm-1'))
+    await avancar(120_000)
+    expect(aoFalhar).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      tardia(estado('m-1', 'recusada', 'size'))
+      await vi.advanceTimersByTimeAsync(10_000)
+    })
+    expect(aoFalhar).toHaveBeenCalledTimes(2)
+    expect(aoFalhar).toHaveBeenLastCalledWith(expect.objectContaining({ tipo: 'recusada', motivo: 'size' }))
+    expect(result.current.previa).toBeNull()
+    const cabecasAntes = cabecas.length
+    await avancar(10_000)
+    expect(cabecas.length).toBe(cabecasAntes)
   })
 
   it('sair da tela para a vigia sem timer pendente', async () => {

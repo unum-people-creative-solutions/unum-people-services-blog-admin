@@ -34,6 +34,7 @@ const fetchMock = vi.fn()
 let xhrs: ControlledXHR[]
 let cabecas: string[]
 let consultas: string[]
+let statusDaCabeca: (numero: number) => number
 let respostaDoEstado: (id: string, numero: number) => Response | Promise<Response>
 let criarBlob: MockInstance
 let liberarBlob: MockInstance
@@ -85,6 +86,7 @@ describe('PostForm - imagem recusada', () => {
     clearSessionImageUrls()
     cabecas = []
     consultas = []
+    statusDaCabeca = () => 404
     xhrs = []
     publicas = { 0: PUBLICA, 1: PUBLICA_2 }
     respostaDoEstado = (id) => estado(id, 'processando')
@@ -93,7 +95,7 @@ describe('PostForm - imagem recusada', () => {
       const alvo = String(url)
       if (init.method === 'HEAD') {
         cabecas.push(alvo)
-        return Promise.resolve(new Response(null, { status: 404 }))
+        return Promise.resolve(new Response(null, { status: statusDaCabeca(cabecas.length) }))
       }
       if (alvo.endsWith('/admin/blog/media/upload-url')) {
         const n = presigns++
@@ -211,6 +213,28 @@ describe('PostForm - imagem recusada', () => {
     const consultasAntes = consultas.length
     await avancar(10_000)
     expect(consultas.length).toBe(consultasAntes)
+  })
+
+  // Achado do the-judge: depois do aviso de demora a CDN ainda é vigiada; o 200 dela tira o aviso.
+  it('capa que fica pronta depois da demora tira o aviso e mostra a imagem da CDN', async () => {
+    statusDaCabeca = (numero) => (numero >= 126 ? 200 : 404)
+    renderForm()
+    await enviarCapa()
+    await avancar(120_000)
+    expect(alerta()?.textContent?.trim()).toBe(
+      'A imagem está demorando para ficar pronta. Envie de novo ou tente mais tarde.',
+    )
+    expect(capa()).toHaveAttribute('src', 'blob:capa')
+
+    await avancar(5000)
+    expect(alerta()).not.toBeInTheDocument()
+    expect(capa()).toHaveAttribute('src', PUBLICA)
+    expect(liberarBlob).toHaveBeenCalledWith('blob:capa')
+    const consultasAntes = consultas.length
+    const cabecasAntes = cabecas.length
+    await avancar(10_000)
+    expect(consultas.length).toBe(consultasAntes)
+    expect(cabecas.length).toBe(cabecasAntes)
   })
 
   it('remover a capa para a vigia', async () => {

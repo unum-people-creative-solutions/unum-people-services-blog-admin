@@ -47,6 +47,7 @@ const estado = (id: string, status: string, motivo?: string) => json(200, { id, 
 const fetchMock = vi.fn()
 let cabecas: string[]
 let consultas: string[]
+let statusDaCabeca: (numero: number) => number
 let puts: Record<string, unknown>[]
 let publicas: string[]
 let respostaDoEstado: (id: string, numero: number) => Response | Promise<Response>
@@ -97,6 +98,7 @@ describe('Aparência - logo recusado', () => {
     fetchMock.mockReset()
     cabecas = []
     consultas = []
+    statusDaCabeca = () => 404
     puts = []
     publicas = [PUBLICA, PUBLICA_2]
     logoSalvo = ''
@@ -106,7 +108,7 @@ describe('Aparência - logo recusado', () => {
       const alvo = caminho(url)
       if (init.method === 'HEAD') {
         cabecas.push(alvo)
-        return new Response(null, { status: 404 })
+        return new Response(null, { status: statusDaCabeca(cabecas.length) })
       }
       if (alvo === '/me/acessos') return json(200, acessos)
       if (alvo === '/admin/blog/config' && (init.method ?? 'GET') === 'GET') return json(200, { ...config, logo_url: logoSalvo })
@@ -203,6 +205,28 @@ describe('Aparência - logo recusado', () => {
     const consultasAntes = consultas.length
     await avancar(10_000)
     expect(consultas.length).toBe(consultasAntes)
+  })
+
+  // Achado do the-judge: depois do aviso de demora a CDN ainda é vigiada; o 200 dela tira o aviso.
+  it('logo que fica pronto depois da demora tira o aviso e mostra a imagem da CDN', async () => {
+    statusDaCabeca = (numero) => (numero >= 126 ? 200 : 404)
+    await abrirAparencia()
+    await escolherLogo()
+    await avancar(120_000)
+    expect(alertaDoLogo()?.textContent?.trim()).toBe(
+      'A imagem está demorando para ficar pronta. Envie de novo ou tente mais tarde.',
+    )
+    expect(previa()).toHaveAttribute('src', 'blob:logo-local')
+
+    await avancar(5000)
+    expect(alertaDoLogo()).not.toBeInTheDocument()
+    expect(previa()).toHaveAttribute('src', PUBLICA)
+    expect(liberarBlob).toHaveBeenCalledWith('blob:logo-local')
+    const consultasAntes = consultas.length
+    const cabecasAntes = cabecas.length
+    await avancar(10_000)
+    expect(consultas.length).toBe(consultasAntes)
+    expect(cabecas.length).toBe(cabecasAntes)
   })
 
   it('remover o logo para a vigia', async () => {
